@@ -11,6 +11,7 @@ import requests
 
 from tests.fake_frappe import NOW, store
 from zinye_einvoice.core import permissions, provider_settings, registry, send, validation
+from zinye_einvoice.core.standards import BaseProfile
 
 SI = "Sales Invoice"
 
@@ -46,6 +47,7 @@ def adapter(monkeypatch):
 	monkeypatch.setattr(provider_settings, "is_einvoice_enabled", lambda company: company == "Acme")
 	monkeypatch.setattr(provider_settings, "get_active_provider_settings", lambda company: settings)
 	monkeypatch.setattr(registry, "get_adapter", lambda s: adapter)
+	monkeypatch.setattr(registry, "get_profile", lambda company: BaseProfile())
 	monkeypatch.setattr(validation, "success_log", lambda **kwargs: None)
 	monkeypatch.setattr(
 		permissions, "load_invoice", lambda doctype, name, ptype="read": frappe.get_doc(doctype, name)
@@ -368,3 +370,18 @@ def test_send_button_sends_a_new_document_after_rejection(adapter):
 	adapter.outcomes = [(201, {"id": "DOC-2"})]
 	send.process_invoice(SI, doc.name)
 	assert doc.custom_document_id == "DOC-2"
+
+
+# ---------------------------------------------------------------- countries that send sales only
+def test_purchase_invoices_are_not_queued_where_the_country_does_not_send_them(adapter, monkeypatch):
+	from zinye_einvoice.countries.ng.profile import NgProfile
+
+	monkeypatch.setattr(registry, "get_profile", lambda company: NgProfile())
+	doc = store.add(
+		"Purchase Invoice", "PINV-0001", company="Acme", docstatus=1, custom_einvoice_status="Not Submitted"
+	)
+	send.queue_invoice(doc)
+	assert doc.custom_einvoice_status == "Not Submitted"
+	assert frappe.calls.enqueued == []
+	with pytest.raises(frappe.ValidationError):
+		send.requeue(doc)
