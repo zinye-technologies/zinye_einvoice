@@ -144,6 +144,8 @@ doctype_list_js = {
 # =====================================================================
 doc_events = {
     "Sales Invoice": {
+        # skips ERPNext's returned-items check only for flagged credit notes
+        "before_validate": "zinye_einvoice.core.return_validation.before_validate",
         "on_submit": "zinye_einvoice.core.send.queue_invoice",
         "before_submit": "zinye_einvoice.core.validation.validate_accredited_service_provider",
         "before_cancel": "zinye_einvoice.core.validation.block_cancel_if_reported",
@@ -183,5 +185,3 @@ scheduler_events = {
         ],
     }
 }
-
-import zinye_einvoice.core.return_validation  # noqa: E402,F401
