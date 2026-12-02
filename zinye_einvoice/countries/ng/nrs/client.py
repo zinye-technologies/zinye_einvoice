@@ -212,7 +212,13 @@ class NrsApiAdapter(BaseAdapter):
 
 	def get_status_from_document_status(self, body):
 		status = _find_status(body)
-		return nrs_codes.NRS_STATUS_MAP.get(status) if status else None
+		if status:
+			return nrs_codes.NRS_STATUS_MAP.get(status)
+		# /confirm returns the invoice itself (issue_date, payment_status,
+		# transmitted, delivered) once NRS has it: that is cleared.
+		if isinstance(body, dict) and isinstance(body.get("data"), dict) and body["data"].get("issue_date"):
+			return "reported"
+		return None
 
 	# ---------------------------------------------------------- settings buttons
 	def verify_auth(self):

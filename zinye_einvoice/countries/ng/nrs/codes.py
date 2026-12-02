@@ -1,48 +1,52 @@
 """NRS code lists and API paths.
 
-SOURCE: NRS MBS API v1.1 as quoted by secondary sources (the NRS developer
-docs only render in a browser). Every value here is marked (verify) until it
-has been checked against https://einvoice.nrs.gov.ng/docs with a sandbox
-account; they are kept in this one file so that check is a one-file edit.
-The live lists are also served by the API under /api/v1/invoice/resources/.
+SOURCE: the NRS MBS API docs, version 1.1 (https://einvoice.nrs.gov.ng/docs),
+read on 2 Dec 2026: Authentication, Resources, System Integrators (IRN, QR,
+invoice schema) and Access Point Providers (/validate, /sign, /confirm).
+Values still marked (verify) were not on those pages. The live lists are
+served by the API under /api/v1/invoice/resources/.
 """
 
-# ---- API paths (verify) ---------------------------------------------------
-VALIDATE_PATH = "/api/v1/invoice/validate"  # POST invoice JSON -> 200 when valid
-SIGN_PATH = "/api/v1/invoice/sign"  # POST invoice JSON -> 201 when cleared (signed)
-CONFIRM_PATH = "/api/v1/invoice/confirm/{irn}"  # GET -> 200 when NRS has the IRN
+# ---- API paths (docs) ---------------------------------------------------
+VALIDATE_PATH = "/api/v1/invoice/validate"  # POST invoice JSON -> {"code": 201, "data": {"ok": true}}
+SIGN_PATH = "/api/v1/invoice/sign"  # POST invoice JSON -> {"code": 201, "data": {"ok": true}} = cleared
+CONFIRM_PATH = (
+	"/api/v1/invoice/confirm/{irn}"  # GET -> 200 with issue_date, payment_status, transmitted, delivered
+)
 DOWNLOAD_PATH = "/api/v1/invoice/download/{irn}"  # GET the signed invoice
 UPDATE_PATH = "/api/v1/invoice/update/{irn}"  # PATCH payment status
-ENTITY_PATH = "/api/v1/entity/{business_id}"  # GET the taxpayer entity (auth check)
+ENTITY_PATH = "/api/v1/entity/{business_id}"  # GET the taxpayer entity (auth check) (verify)
 
-# ---- invoice type codes (UNCL1001, verify) --------------------------------
-INVOICE_TYPE_INVOICE = "380"
-INVOICE_TYPE_CREDIT_NOTE = "381"
-INVOICE_TYPE_DEBIT_NOTE = "383"
+# ---- invoice type codes (resources/invoice-types) -------------------------
+# NRS's own list, NOT UNCL1001: 380 is the credit note and 381 the invoice.
+INVOICE_TYPE_INVOICE = "381"  # Commercial Invoice
+INVOICE_TYPE_CREDIT_NOTE = "380"  # Credit Note
+INVOICE_TYPE_DEBIT_NOTE = "384"  # Debit Note
 
 # ---- invoice kinds ----------------------------------------------------------
 INVOICE_KINDS = ("B2B", "B2G", "B2C")
 DEFAULT_INVOICE_KIND = "B2B"
 
-# ---- payment status (verify) ----------------------------------------------
+# ---- payment status (PENDING is the default; PARTIAL exists for updates) --
 PAYMENT_PENDING = "PENDING"
 PAYMENT_PAID = "PAID"
 
 # ---- tax categories ---------------------------------------------------------
 # Internal UNCL5305 code (what Item Tax Template > VAT Category holds) -> NRS
-# tax category id. (verify the ids, especially exempt.)
+# tax category id (resources/tax-categories). NRS has no "not subject to VAT"
+# category, so O is not offered.
 TAX_CATEGORY_IDS = {
 	"S": "STANDARD_VAT",
 	"Z": "ZERO_VAT",
-	"E": "VAT_EXEMPT",
-	"O": "NOT_SUBJECT_TO_VAT",
+	"E": "EXEMPTED",
 }
 STANDARD_VAT_RATE = 7.5
 
 # ---- default payment means (UNCL4461: 30 = credit transfer) ----------------
 DEFAULT_PAYMENT_MEANS = "30"
 
-# ---- invoice status (from the confirm endpoint) -> custom_reporting_status --
+# ---- invoice status words -> custom_reporting_status ------------------------
+# /confirm answers 200 with the invoice (no status word) once NRS has it.
 # "reported" is the app-wide "the tax authority has it" state; for Nigeria it
 # means NRS signed (cleared) the invoice.
 NRS_STATUS_MAP = {

@@ -7,7 +7,7 @@ has, which is what makes a retry after a lost response safe.
 
 The invoice-number part is alphanumeric (the dash is the IRN's own
 separator), so ERPNext names lose their punctuation:
-``ACC-SINV-2026-00001`` -> ``ACCSINV202600001``. (verify the allowed set.)
+``ACC-SINV-2026-00001`` -> ``ACCSINV202600001`` (NRS: "no special characters").
 The service ID is the 8-character code NRS issues when the taxpayer (or its
 integrator) is enabled on MBS.
 """
@@ -53,7 +53,13 @@ def date_part(value):
 
 
 def build_irn(invoice_number, service_id, invoice_date):
-	return f"{invoice_number_part(invoice_number)}-{clean_service_id(service_id)}-{date_part(invoice_date)}"
+	irn = f"{invoice_number_part(invoice_number)}-{clean_service_id(service_id)}-{date_part(invoice_date)}"
+	if len(irn) > MAX_LENGTH:
+		raise IrnError(f"IRN {irn!r} is longer than {MAX_LENGTH} characters.")
+	return irn
+
+
+MAX_LENGTH = 80  # NRS invoice schema limit
 
 
 def is_valid_irn(irn):

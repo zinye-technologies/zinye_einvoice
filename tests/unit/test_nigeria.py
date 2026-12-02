@@ -53,7 +53,7 @@ def ng():
 		address_line1="1 Allen Avenue",
 		city="Ikeja",
 		state="Lagos",
-		custom_lga="Ikeja",
+		custom_lga="NG-LA-IKJ",
 		pincode="100001",
 		country="Nigeria",
 	)
@@ -64,7 +64,13 @@ def ng():
 		"Address", "BL-Office", address_line1="2 Wuse Road", city="Abuja", state="FCT", country="Nigeria"
 	)
 	store.add("Customer", "Walk-in", customer_name="Walk-in", custom_is_b2c_customer=1)
-	store.add("Customer", "No TIN Ltd", customer_name="No TIN Ltd", custom_rc_number="RC 1234567")
+	store.add(
+		"Customer",
+		"No TIN Ltd",
+		customer_name="No TIN Ltd",
+		custom_rc_number="RC 1234567",
+		email_id="a@b.test",
+	)
 	store.add("Item Tax Template", "VAT 7.5", custom_vat_category="S")
 	store.add("Item Tax Template", "Exempt", custom_vat_category="E")
 	return NgProfile()
@@ -163,8 +169,8 @@ def test_payload_for_a_b2b_invoice(ng):
 	assert body["irn"] == "ACCSINV202600001-ABCD1234-20261201"
 	assert body["business_id"] == "biz-1"
 	assert body["invoice_kind"] == "B2B"
-	assert body["invoice_type_code"] == "380"
-	assert body["issue_date"] == "2026-12-01"
+	assert body["invoice_type_code"] == "381"  # NRS: 381 = commercial invoice
+	assert body["issue_date"] == body["tax_point_date"] == "2026-12-01"
 	assert body["issue_time"] == "09:05:01"
 	assert body["document_currency_code"] == body["tax_currency_code"] == "NGN"
 	assert body["payment_status"] == "PENDING"
@@ -177,7 +183,7 @@ def test_payload_for_a_b2b_invoice(ng):
 		"street_name": "1 Allen Avenue",
 		"city_name": "Ikeja",
 		"postal_zone": "100001",
-		"lga": "Ikeja",
+		"lga": "NG-LA-IKJ",
 		"state": "NG-LA",
 		"country": "NG",
 	}
@@ -192,7 +198,7 @@ def test_payload_for_a_b2b_invoice(ng):
 			"tax_amount": 76125.0,
 			"tax_category": {"id": "STANDARD_VAT", "percent": 7.5},
 		},
-		{"taxable_amount": 6000.0, "tax_amount": 0.0, "tax_category": {"id": "VAT_EXEMPT", "percent": 0.0}},
+		{"taxable_amount": 6000.0, "tax_amount": 0.0, "tax_category": {"id": "EXEMPTED", "percent": 0.0}},
 	]
 	assert body["legal_monetary_total"] == {
 		"line_extension_amount": 1021000.0,
@@ -209,13 +215,17 @@ def test_payload_for_a_b2b_invoice(ng):
 		"description": "LAPTOP",
 		"sellers_item_identification": "LAPTOP",
 	}
-	assert first["price"] == {"price_amount": 500000.0, "base_quantity": 1, "price_unit": "NGN per 1"}
+	assert first["price"] == {"price_amount": 500000.0, "base_quantity": 1, "price_unit": "EA"}
+	assert "isic_code" not in first and first["product_category"] == "Products"
+	assert "lga" not in body["accounting_customer_party"]["postal_address"]  # no LGA code on that address
 
 
-def test_payload_line_code_falls_back_to_the_item(ng):
+def test_service_lines_carry_an_isic_code_from_the_item(ng):
 	store.add("Item", "CONSULTING", custom_sac_code="6202")
 	doc = invoice(items=[line("CONSULTING", 1, 100000.0, hs=None)])
-	assert build_invoice(doc, ng, "I-ABCD1234-20261201", "biz")["invoice_line"][0]["hsn_code"] == "6202"
+	first = build_invoice(doc, ng, "I-ABCD1234-20261201", "biz")["invoice_line"][0]
+	assert first["isic_code"] == "6202" and first["service_category"] == "Products"
+	assert "hsn_code" not in first and "product_category" not in first
 
 
 def test_payload_for_a_credit_note_points_at_the_original_irn(ng):
@@ -229,7 +239,7 @@ def test_payload_for_a_credit_note_points_at_the_original_irn(ng):
 		disable_rounded_total=0,
 	)
 	body = build_invoice(note, ng, "ACCSINV202600002-ABCD1234-20261202", "biz")
-	assert body["invoice_type_code"] == "381"
+	assert body["invoice_type_code"] == "380"  # NRS: 380 = credit note
 	assert body["billing_reference"] == [
 		{"irn": "ACCSINV202600001-ABCD1234-20261201", "issue_date": "2026-12-01"}
 	]
@@ -249,14 +259,13 @@ def test_credit_note_needs_the_original_sent_first(ng):
 def test_debit_note_type_code(ng):
 	invoice(name="ACC-SINV-2026-00001", custom_nrs_irn="ACCSINV202600001-ABCD1234-20261201")
 	doc = invoice(name="ACC-SINV-2026-00003", is_debit_note=1, return_against="ACC-SINV-2026-00001")
-	assert build_invoice(doc, ng, "I-ABCD1234-20261201", "biz")["invoice_type_code"] == "383"
+	assert build_invoice(doc, ng, "I-ABCD1234-20261201", "biz")["invoice_type_code"] == "384"
 
 
 def test_foreign_currency_invoice_keeps_ngn_as_tax_currency(ng):
 	body = build_invoice(invoice(currency="USD"), ng, "I-ABCD1234-20261201", "biz")
 	assert body["document_currency_code"] == "USD"
 	assert body["tax_currency_code"] == "NGN"
-	assert body["invoice_line"][0]["price"]["price_unit"] == "USD per 1"
 
 
 def test_paid_invoice(ng):
@@ -270,7 +279,7 @@ def test_b2c_customer_without_tin(ng):
 	doc = invoice(customer="Walk-in", customer_address=None)
 	body = build_invoice(doc, ng, "I-ABCD1234-20261201", "biz")
 	assert body["invoice_kind"] == "B2C"
-	assert body["accounting_customer_party"] == {"party_name": "Walk-in"}
+	assert "accounting_customer_party" not in body
 	ng.validate_document(doc)  # no TIN needed for B2C
 	assert not ng.requires_party_address(doc)
 	assert ng.requires_party_address(invoice())
@@ -282,6 +291,7 @@ def test_b2c_customer_without_tin(ng):
 		("0803 123 4567", "+2348031234567"),
 		("2348031234567", "+2348031234567"),
 		("+44 20 1234", "+44201234"),
+		("803 123", None),
 		("", None),
 	],
 )
@@ -322,6 +332,30 @@ def test_validate_lists_every_missing_piece(ng):
 		ng.validate_document(doc)
 	message = str(err.value)
 	assert "Zinye NG" in message and "Anon" in message and "WIDGET" in message
+
+
+def test_buyer_and_seller_need_an_email(ng):
+	store.docs[("Company", "Zinye NG")].email = None
+	store.add("Customer", "Silent Ltd", customer_name="Silent Ltd", tax_id="11112222-0001")
+	with pytest.raises(ValidationError) as err:
+		ng.validate_document(invoice(customer="Silent Ltd"))
+	assert "Company Zinye NG needs an email" in str(err.value)
+	assert "Customer Silent Ltd needs an email" in str(err.value)
+	store.docs[("Address", "ZN-Office")].email_id = "office@zinye.test"
+	store.docs[("Address", "BL-Office")].email_id = "office@silent.test"
+	ng.validate_document(invoice(customer="Silent Ltd"))
+
+
+def test_lga_is_sent_only_as_an_nrs_code():
+	from zinye_einvoice.countries.ng.nrs.payload import lga_code
+
+	assert lga_code("ng-la-ikj") == "NG-LA-IKJ"
+	assert lga_code("Ikeja") is None
+
+
+def test_no_out_of_scope_category(ng):
+	with pytest.raises(ValidationError):
+		ng.tax_category_code("O")
 
 
 def test_purchase_invoices_are_not_validated(ng):
@@ -486,6 +520,11 @@ def test_status_from_confirm(api):
 	assert api.get_status_from_document_status({"data": {"status": "Valid"}}) == "reported"
 	assert api.get_status_from_document_status({"invoice_status": "Invalid"}) == "rejected"
 	assert api.get_status_from_document_status({"status": "success"}) is None
+	confirm = {
+		"code": 200,
+		"data": {"issue_date": "2026-12-01", "payment_status": "PENDING", "delivered": True},
+	}
+	assert api.get_status_from_document_status(confirm) == "reported"
 
 
 def test_mbs_needs_key_and_secret(api):
