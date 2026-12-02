@@ -125,6 +125,32 @@
  {
   "doctype": "Custom Field",
   "module": "E-Invoice",
+  "name": "E-Invoice Settings-custom_nrs_report_base_url",
+  "dt": "E-Invoice Settings",
+  "fieldname": "custom_nrs_report_base_url",
+  "label": "NRS Report Base URL (Production)",
+  "fieldtype": "Data",
+  "insert_after": "custom_sandbox_nrs_service_id",
+  "translatable": 0,
+  "default": "https://prod.firsmbs.com",
+  "description": "The portal's Report Base URL in production mode. Kept for the future NRS reporting API; nothing uses it yet."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
+  "name": "E-Invoice Settings-custom_sandbox_nrs_report_base_url",
+  "dt": "E-Invoice Settings",
+  "fieldname": "custom_sandbox_nrs_report_base_url",
+  "label": "NRS Report Base URL (Sandbox)",
+  "fieldtype": "Data",
+  "insert_after": "custom_nrs_report_base_url",
+  "translatable": 0,
+  "default": "https://api.firsmbs.com",
+  "description": "The portal's Report Base URL in test mode. Kept for the future NRS reporting API; nothing uses it yet."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
   "name": "Sales Invoice-custom_nrs_invoice_kind",
   "dt": "Sales Invoice",
   "fieldname": "custom_nrs_invoice_kind",

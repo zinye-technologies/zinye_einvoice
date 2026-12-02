@@ -74,6 +74,7 @@ class NrsApiAdapter(BaseAdapter):
 		"custom_nrs_service_id",
 		"custom_nrs_public_key",
 		"custom_nrs_certificate",
+		"custom_nrs_report_base_url",  # portal "Report Base URL"; not called yet
 	)
 	# NRS only accepts calls from whitelisted server IPs (portal, API Integration).
 	REQUIRES_IP_WHITELIST = True
