@@ -204,3 +204,33 @@ def test_hooks_no_longer_schedule_kgrn_for_everyone():
 	scheduled = [p for paths in hooks.scheduler_events["cron"].values() for p in paths]
 	assert not [p for p in scheduled if ".countries." in p]
 	assert "KGRN Chartered Accountants" in hooks.einvoice_scheduled_jobs["hourly"]
+
+
+# ---------------------------------------------------------------- company made after install
+class _Company(dict):
+	def __init__(self, country, new=False, changed=False):
+		super().__init__(country=country)
+		self.country = country
+		self.flags = types.SimpleNamespace(in_insert=new)
+		self._changed = changed
+
+	def has_value_changed(self, fieldname):
+		return self._changed
+
+
+@pytest.mark.parametrize(
+	"company, synced",
+	[
+		(_Company("Nigeria", new=True), True),  # setup wizard after install
+		(_Company("Nigeria", changed=True), True),  # country switched to Nigeria
+		(_Company("Nigeria"), False),  # ordinary save: nothing to do
+		(_Company("Atlantis", new=True), False),  # no profile for that country
+	],
+)
+def test_country_fields_follow_a_new_company(monkeypatch, company, synced):
+	calls = []
+	monkeypatch.setattr(setup, "_countries", lambda: {"Nigeria": "x"})
+	monkeypatch.setattr(setup, "countries_in_use", lambda: ["Nigeria"])
+	monkeypatch.setattr(setup, "sync_country_fields", lambda countries=None: calls.append(countries))
+	setup.company_on_update(company)
+	assert calls == ([["Nigeria"]] if synced else [])

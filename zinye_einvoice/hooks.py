@@ -143,6 +143,10 @@ doctype_list_js = {
 # Document events
 # =====================================================================
 doc_events = {
+    "Company": {
+        # country fields for a Company made after install (setup wizard)
+        "on_update": "zinye_einvoice.core.setup.company_on_update",
+    },
     "Sales Invoice": {
         # skips ERPNext's returned-items check only for flagged credit notes
         "before_validate": "zinye_einvoice.core.return_validation.before_validate",

@@ -103,6 +103,17 @@ def install_country_fields():
 	return countries
 
 
+def company_on_update(doc, method=None):
+	"""A Company created (setup wizard included) or moved to a country with a
+	profile after the app was installed: add that country's fields now
+	instead of waiting for the next migrate."""
+	if doc.country not in _countries():
+		return
+	if not (doc.flags.in_insert or doc.has_value_changed("country")):
+		return
+	sync_country_fields(countries_in_use())
+
+
 # ---------------------------------------------------------------- settings consolidation
 OLD_SETTINGS_DOCTYPE = "E-Invoice Provider Settings"
 SETTINGS_DOCTYPE = "E-Invoice Settings"
