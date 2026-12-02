@@ -13,7 +13,6 @@ from zinye_einvoice.countries.ng.nrs.irn import IrnError, build_irn, is_valid_ir
 from zinye_einvoice.countries.ng.nrs.payload import build_invoice, phone, time_of_day
 from zinye_einvoice.countries.ng.nrs.qr import QrError, encrypt_qr_payload, qr_plaintext
 from zinye_einvoice.countries.ng.profile import NgProfile
-from zinye_einvoice.countries.ng.providers.nrs_app.adapter import NrsAccessPointAdapter
 from zinye_einvoice.countries.ng.providers.nrs_mbs.adapter import NrsMbsAdapter
 
 SI = "Sales Invoice"
@@ -493,15 +492,6 @@ def test_mbs_needs_key_and_secret(api):
 	api.settings.api_secret = None
 	with pytest.raises(ValidationError):
 		api.get_auth_headers()
-
-
-def test_access_point_adapter_uses_the_partner_url_and_key(ng):
-	settings = FakeSettings(
-		name="NG-APP", base_url="https://app.test", base_url_override="https://app2.test/", api_key="k"
-	)
-	adapter = NrsAccessPointAdapter(settings, ng)
-	assert adapter.get_auth_headers() == {"x-api-key": "k"}
-	assert adapter.api_url("/api/v1/invoice/sign") == "https://app2.test/api/v1/invoice/sign"
 
 
 def test_country_fixture_is_consistent():

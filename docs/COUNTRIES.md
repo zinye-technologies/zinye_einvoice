@@ -89,7 +89,7 @@ Porting guidance: an access-point adapter posts `self.build_ubl(doc)` (bytes) to
 | Authority | Nigeria Revenue Service (NRS, formerly FIRS) |
 | Model | **Pre-clearance** for B2B and B2G on the NRS Merchant Buyer Solution (MBS): an invoice counts only once NRS has signed it. B2C is reported (not yet built). One central platform, but taxpayers reach it through accredited System Integrators (SI) and Access Point Providers (APP), or directly with their own MBS keys **(verify that direct access is allowed in production)** — so it fits the provider model |
 | Standard | NRS invoice JSON on the UBL 2.1 data model (not Peppol BIS) |
-| Providers | `NRS MBS (direct)` and `NRS Access Point Provider` (any SI / APP that passes the NRS JSON through). Both share `countries/ng/nrs/` |
+| Providers | `NRS MBS (direct)`: NRS is itself one of the access points, so it is the first adapter. Other accredited SIs / APPs that take the NRS JSON become small subclasses of `NrsApiAdapter` in `countries/ng/nrs/client.py` |
 | Identifier | Supplier TIN (Company > Tax ID); buyer TIN, or `RC-` + CAC number (Customer > CAC RC Number) when it has none |
 | IRN | `{invoice number}-{8-char NRS service ID}-{YYYYMMDD}`, built and stored on the invoice before sending, so retries reuse it; NRS rejects a duplicate IRN |
 | QR | `{"irn": "<IRN>.<unix time>", "certificate": ...}` encrypted with the taxpayer's NRS RSA public key, base64; stored on the invoice, printed with `{{ nrs_qr_image(doc) }}` |
@@ -99,7 +99,7 @@ Porting guidance: an access-point adapter posts `self.build_ubl(doc)` (bytes) to
 | Currency | NGN, 2 decimals; tax currency always NGN |
 | Documents | 380 invoice, 381 credit note, 383 debit note; notes reference the original IRN |
 | Status flow | Sent through validate then sign; signed = `reported` (cleared). Purchase invoices are not sent (`sent_doctypes`) |
-| In the app | `countries/ng/` (NgProfile, `nrs/` payload, IRN, QR and API client, two adapters, fixtures) |
+| In the app | `countries/ng/` (NgProfile, `nrs/` payload, IRN, QR and API client, the NRS MBS adapter, fixtures) |
 
 Still to build: buyer transmit / acknowledge and payment-status updates, webhooks, incoming invoices from NRS, B2C reporting, and a Nigerian print format. Every constant marked **(verify)** in `countries/ng/nrs/codes.py` must be checked against the NRS API docs with a sandbox account before the first customer.
 

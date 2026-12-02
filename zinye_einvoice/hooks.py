@@ -89,11 +89,10 @@ einvoice_providers = {
     
     },
     "NG": {
-        # Nigeria clears invoices on the NRS Merchant Buyer Solution. Both routes
-        # send the same NRS JSON (countries/ng/nrs/): straight to MBS with the
-        # taxpayer's own keys, or through an accredited SI / Access Point Provider.
+        # Nigeria clears invoices on the NRS Merchant Buyer Solution. NRS is itself
+        # one of the access points; other accredited SIs / APPs send the same NRS
+        # JSON (countries/ng/nrs/) and are added as more adapters on NrsApiAdapter.
         "NRS MBS (direct)": "zinye_einvoice.countries.ng.providers.nrs_mbs.adapter.NrsMbsAdapter",
-        "NRS Access Point Provider": "zinye_einvoice.countries.ng.providers.nrs_app.adapter.NrsAccessPointAdapter",
     },
 }
 
