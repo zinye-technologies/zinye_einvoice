@@ -74,6 +74,15 @@ class EInvoiceSettings(Document):
 		if defaults.get("base_url") and not self.base_url:
 			self.base_url = defaults["base_url"]
 
+		from zinye_einvoice.core.registry import adapter_class_for
+
+		try:
+			adapter_class = adapter_class_for(self.company, self.provider)
+		except Exception:
+			adapter_class = None
+		if adapter_class:
+			adapter_class.prepare_settings(self)
+
 	def check_auth_fields(self):
 		if self.auth_type == "api_key" and not self.get_password("api_key", raise_exception=False):
 			frappe.throw(_("Please enter the API Key for Auth Type api_key."))

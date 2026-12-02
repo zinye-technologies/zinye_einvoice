@@ -591,3 +591,19 @@ def test_nrs_provider_fills_auth_type_and_sandbox_url(monkeypatch):
 def test_nigeria_labels_say_tin_and_hide_peppol(ng):
 	labels = ng.ui_labels()
 	assert labels["tax_id_label"] == "TIN" and labels["uses_peppol"] is False
+
+
+def test_pasting_the_whole_crypto_keys_file_splits_it():
+	settings = FakeSettings(
+		custom_nrs_public_key='{\n "public_key": "TFMwdExT", "certificate": "CERT123"\n}',
+		custom_nrs_certificate=None,
+	)
+	NrsMbsAdapter.prepare_settings(settings)
+	assert settings.custom_nrs_public_key == "TFMwdExT"
+	assert settings.custom_nrs_certificate == "CERT123"
+
+
+def test_a_plain_public_key_is_left_alone():
+	settings = FakeSettings(custom_nrs_public_key="TFMwdExT", custom_nrs_certificate="OLD")
+	NrsMbsAdapter.prepare_settings(settings)
+	assert (settings.custom_nrs_public_key, settings.custom_nrs_certificate) == ("TFMwdExT", "OLD")

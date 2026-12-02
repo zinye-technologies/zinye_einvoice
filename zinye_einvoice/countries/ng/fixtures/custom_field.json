@@ -57,7 +57,7 @@
   "fieldtype": "Small Text",
   "insert_after": "custom_nrs_column",
   "translatable": 0,
-  "description": "From the dashboard's crypto keys file (PEM or base64). Used to encrypt the invoice QR code."
+  "description": "public_key from crypto_keys.txt (NRS portal > Manage Cryptographic Keys). Pasting the whole file here also works: the certificate moves to NRS Certificate on save."
  },
  {
   "doctype": "Custom Field",

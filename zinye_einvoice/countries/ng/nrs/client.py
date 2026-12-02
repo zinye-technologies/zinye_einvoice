@@ -71,6 +71,18 @@ class NrsApiAdapter(BaseAdapter):
 		self._not_supported("Authentication")
 
 	# ---------------------------------------------------------- plumbing
+	@classmethod
+	def prepare_settings(cls, settings):
+		"""Accept the whole crypto_keys.txt pasted into NRS Public Key: keep its
+		public_key there and move its certificate to NRS Certificate."""
+		keys = parse_crypto_keys(settings.get("custom_nrs_public_key"))
+		if not keys:
+			return
+		if keys.get("public_key"):
+			settings.custom_nrs_public_key = keys["public_key"]
+		if keys.get("certificate"):
+			settings.custom_nrs_certificate = keys["certificate"]
+
 	def api_url(self, path):
 		base = self.get_base_url()
 		if not base:
@@ -274,3 +286,23 @@ def regenerate_qr(invoice_name: str):
 	payload = encrypt_qr_payload(irn, config["certificate"], config["public_key"])
 	frappe.db.set_value("Sales Invoice", doc.name, "custom_nrs_qr_data", payload, update_modified=False)
 	return {"irn": irn}
+
+
+def parse_crypto_keys(text):
+	"""The NRS crypto_keys.txt content ({"public_key": ..., "certificate": ...})
+	as a dict, or None when ``text`` is not that JSON."""
+	import json
+
+	text = (text or "").strip()
+	if not text.startswith("{"):
+		return None
+	try:
+		data = json.loads(text)
+	except ValueError:
+		return None
+	if not isinstance(data, dict):
+		return None
+	out = {
+		k: (data.get(k) or "").strip() for k in ("public_key", "certificate") if isinstance(data.get(k), str)
+	}
+	return out or None
