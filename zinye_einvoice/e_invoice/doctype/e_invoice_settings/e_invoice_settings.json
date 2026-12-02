@@ -44,6 +44,7 @@
         "webhook_uuid",
         "column_break_webhook",
         "webhook_secret",
+        "webhook_listener_key",
         "diagnostics_tab",
         "section_diagnostics",
         "last_test_response",
@@ -258,7 +259,8 @@
         {
             "fieldname": "webhook_url",
             "fieldtype": "Data",
-            "label": "Webhook URL"
+            "label": "Webhook URL",
+            "permlevel": 1
         },
         {
             "description": "Filled in once the webhook subscription is created with the provider.",
@@ -273,7 +275,17 @@
         {
             "fieldname": "webhook_secret",
             "fieldtype": "Password",
-            "label": "Webhook Secret"
+            "label": "Webhook Secret",
+            "permlevel": 1
+        },
+        {
+            "description": "Random key added to this row's listener URL for providers that do not sign their webhooks. Generated on save. Re-subscribe the webhook after changing it.",
+            "fieldname": "webhook_listener_key",
+            "fieldtype": "Password",
+            "hidden": 1,
+            "label": "Webhook Listener Key",
+            "no_copy": 1,
+            "permlevel": 1
         },
         {
             "fieldname": "diagnostics_tab",
@@ -327,7 +339,7 @@
     "grid_page_length": 50,
     "index_web_pages_for_search": 1,
     "links": [],
-    "modified": "2026-12-02 18:00:00.000000",
+    "modified": "2026-12-02 18:30:00.000000",
     "modified_by": "Administrator",
     "module": "E-Invoice",
     "name": "E-Invoice Settings",
@@ -349,6 +361,12 @@
         {
             "read": 1,
             "role": "Accounts Manager"
+        },
+        {
+            "permlevel": 1,
+            "read": 1,
+            "write": 1,
+            "role": "System Manager"
         }
     ],
     "row_format": "Dynamic",

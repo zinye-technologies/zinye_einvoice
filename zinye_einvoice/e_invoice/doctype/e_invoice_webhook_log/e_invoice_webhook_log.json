@@ -7,6 +7,7 @@
  "field_order": [
   "document_id",
   "participant_id",
+  "company",
   "event_type",
   "invoice_number",
   "column_break_yzyo",
@@ -30,6 +31,14 @@
    "fieldtype": "Data",
    "label": "Participant ID",
    "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
    "read_only": 1
   },
   {
@@ -87,7 +96,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-04-09 16:48:30.526613",
+ "modified": "2026-12-02 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "E-Invoice",
  "name": "E-Invoice Webhook Log",
