@@ -26,6 +26,15 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install test dependencies
-        run: pip install pytest lxml requests
+        run: pip install pytest lxml requests saxonche
+      - name: Cache compiled Peppol rules
+        uses: actions/cache@v4
+        with:
+          path: tests/peppol/.cache
+          key: peppol-rules-${{ hashFiles('tests/peppol/fetch_rules.py') }}
+      - name: Fetch and compile Peppol BIS 3.0 rules
+        run: python tests/peppol/fetch_rules.py
       - name: Run unit tests
+        env:
+          EINVOICE_REQUIRE_PEPPOL_RULES: "1"
         run: python -m pytest -q
