@@ -8,7 +8,7 @@ EINVOICE_REQUIRE_PEPPOL_RULES so they fail there instead.
 
 import pytest
 
-from einvoice_erpgulf.core.standards.ubl.builder import build_ubl
+from zinye_einvoice.core.standards.ubl.builder import build_ubl
 from tests.fake_frappe import store
 from tests.peppol.validator import fatal
 from tests.unit.test_ubl_builder import be_parties, invoice, line

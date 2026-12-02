@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "einvoice_erpgulf/**"
+      - "zinye_einvoice/**"
       - ".github/workflows/frappe-ci.yml"
   pull_request:
     paths:
-      - "einvoice_erpgulf/**"
+      - "zinye_einvoice/**"
   workflow_dispatch:
 
 jobs:
@@ -37,7 +37,7 @@ jobs:
       - name: Clone
         uses: actions/checkout@v4
         with:
-          path: apps/einvoice_erpgulf
+          path: apps/zinye_einvoice
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -57,6 +57,10 @@ jobs:
 
       - name: Setup bench
         run: |
+          # The runner's MariaDB 11.x client requires TLS by default; the
+          # mariadb:10.6 service container has none. Applies to bench too,
+          # which shells out to the same client.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
           pip install frappe-bench
           bench init --skip-redis-config-generation --skip-assets --frappe-branch ${{ matrix.branch }} --python "$(which python)" ~/frappe-bench
           mysql --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
@@ -66,11 +70,11 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench get-app erpnext --branch ${{ matrix.branch }}
-          bench get-app einvoice_erpgulf $GITHUB_WORKSPACE/apps/einvoice_erpgulf
+          bench get-app zinye_einvoice $GITHUB_WORKSPACE/apps/zinye_einvoice
           bench setup requirements
           bench new-site --db-root-password root --admin-password admin --mariadb-user-host-login-scope='%' test_site
           bench --site test_site install-app erpnext
-          bench --site test_site install-app einvoice_erpgulf
+          bench --site test_site install-app zinye_einvoice
         env:
           CI: "Yes"
 
@@ -78,7 +82,7 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
-          bench --site test_site execute einvoice_erpgulf.core.registry.registered_providers
-          bench --site test_site run-tests --app einvoice_erpgulf
+          bench --site test_site execute zinye_einvoice.core.registry.registered_providers
+          bench --site test_site run-tests --app zinye_einvoice
         env:
           TYPE: server

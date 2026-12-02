@@ -1,8 +1,8 @@
 import pytest
 
-from einvoice_erpgulf.countries.ae.profile import AeProfile, tin_from_trn
-from einvoice_erpgulf.countries.be.profile import BeProfile
-from einvoice_erpgulf.countries.om.profile import OmProfile
+from zinye_einvoice.countries.ae.profile import AeProfile, tin_from_trn
+from zinye_einvoice.countries.be.profile import BeProfile
+from zinye_einvoice.countries.om.profile import OmProfile
 from tests.fake_frappe import ValidationError, _dict
 
 

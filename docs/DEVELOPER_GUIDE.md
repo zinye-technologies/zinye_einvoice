@@ -1,8 +1,8 @@
 # Developer Guide: countries and providers
 
-**Intended for:** ERPGulf developers and partner developers working on the `einvoice_erpgulf` app — adding a new ASP adapter, maintaining an existing one, or debugging webhook and status-sync issues. The same adapter pattern applies to any country with a provider-based e-invoicing model, such as Oman or the European countries using Peppol access points, so partners building for those markets can use this guide as the reference design. It assumes you are comfortable with Frappe/ERPNext development in Python, but it is written so that a developer new to e-invoicing can follow it; every point says where its effect can be seen on screen.
+**Intended for:** Zinye developers and partner developers working on the `zinye_einvoice` app — adding a new ASP adapter, maintaining an existing one, or debugging webhook and status-sync issues. The same adapter pattern applies to any country with a provider-based e-invoicing model, such as Oman or the European countries using Peppol access points, so partners building for those markets can use this guide as the reference design. It assumes you are comfortable with Frappe/ERPNext development in Python, but it is written so that a developer new to e-invoicing can follow it; every point says where its effect can be seen on screen.
 
-Source code: [github.com/ERPGulf/einvoice_erpgulf](https://github.com/ERPGulf/einvoice_erpgulf). This guide matches `einvoice_erpgulf` 4.0 (October 2026), the multi-country successor of `uae_erpgulf`. The UAE is used as the worked example throughout; section 12 covers adding a country. The [End User Guide](USER_GUIDE.md) describes what the accountant sees; the [Testing Guide](TESTING_GUIDE.md) has the UI test script, including section 9 for a newly added ASP. The current list of registered ASPs is `einvoice_providers` in `hooks.py`; the adapters named in this guide are used as examples only.
+Source code: [github.com/zinye-technologies/zinye_einvoice](https://github.com/zinye-technologies/zinye_einvoice). This guide matches `zinye_einvoice` 4.0 (based on ERPGulf's einvoice_erpgulf 4.0, December 2026). The UAE is used as the worked example throughout; section 12 covers adding a country. The [End User Guide](USER_GUIDE.md) describes what the accountant sees; the [Testing Guide](TESTING_GUIDE.md) has the UI test script, including section 9 for a newly added ASP. The current list of registered ASPs is `einvoice_providers` in `hooks.py`; the adapters named in this guide are used as examples only.
 
 ## 1. The three files you will live in
 
@@ -64,7 +64,7 @@ The UAE profile also keeps module-level names for the adapters written before th
 | Address | `country_code(name)`, `resolve_address_codes(address)` | returns `(ISO country, subdivision)` and throws the standard messages when the country is unknown or a UAE address has no emirate |
 
 ```python
-from einvoice_erpgulf.countries.ae.profile import (
+from zinye_einvoice.countries.ae.profile import (
     PROCESS_BILLING, PROCESS_SELF_BILLING, UOM_TO_UNECE,
     dec as _dec, money as _money, endpoint as _endpoint,
     resolve_address_codes, split_code as _split_code,
@@ -99,7 +99,7 @@ How a call travels:
 ### Folder structure
 
 ```
-einvoice_erpgulf/einvoice_erpgulf/
+zinye_einvoice/zinye_einvoice/
 ├── hooks.py                      # einvoice_countries, einvoice_providers, doc_events, scheduler
 ├── core/                         # country-neutral, provider-neutral — never names either
 │   ├── base.py                   # BaseAdapter: the contract every provider follows (+ build_ubl)
@@ -144,7 +144,7 @@ The rule has three parts. If the code mentions a provider's URL, field name or J
 
 Ask the customer for four things from XYZ: the API documentation, sandbox credentials, the webhook mechanism (JWT, HMAC, UUID…) and a sample success and rejection response. Then check whether XYZ is already in the registry: if it is, there is no development at all — configure and test.
 
-**On screen:** *E-Invoice Settings* → Provider dropdown. If XYZ is selectable there and on Company without an error on save, the adapter exists. `registered_providers()` is whitelisted, so `/api/method/einvoice_erpgulf.core.registry.registered_providers` returns the list.
+**On screen:** *E-Invoice Settings* → Provider dropdown. If XYZ is selectable there and on Company without an error on save, the adapter exists. `registered_providers()` is whitelisted, so `/api/method/zinye_einvoice.core.registry.registered_providers` returns the list.
 
 ## 4. What changes between ASPs, and what never does
 
@@ -199,7 +199,7 @@ sudo supervisorctl restart frappe-bench-web-72:*   # or your bench's supervisor 
 einvoice_providers = {
     "AE": {
         ...
-        "New ASP Name LLC": "einvoice_erpgulf.countries.ae.providers.newasp.adapter.NewAspAdapter",
+        "New ASP Name LLC": "zinye_einvoice.countries.ae.providers.newasp.adapter.NewAspAdapter",
     },
 }
 ```
@@ -228,7 +228,7 @@ A minimal skeleton:
 ```python
 import frappe
 import requests
-from einvoice_erpgulf.core.base import BaseAdapter
+from zinye_einvoice.core.base import BaseAdapter
 
 TIMEOUT = 60
 
@@ -289,9 +289,9 @@ Webhooks can be missed, especially when the ASP doesn't retry. `status_sync.sync
 
 ## 7. Custom fields — usually none
 
-The app's custom fields (`custom_document_id`, `custom_reporting_status`, `custom_einvoice_status`, TRN, emirate, VAT category…) live in `fixtures/custom_field.json` under module `einvoice_erpgulf` and already cover what PINT-AE needs. Only add a field if the ASP requires something no other ASP needs (like a profile id). Then give it *Depends On* for that provider, read it in your `_build_payload`, and export it to the same fixture.
+The app's custom fields (`custom_document_id`, `custom_reporting_status`, `custom_einvoice_status`, TRN, emirate, VAT category…) live in `fixtures/custom_field.json` under module `zinye_einvoice` and already cover what PINT-AE needs. Only add a field if the ASP requires something no other ASP needs (like a profile id). Then give it *Depends On* for that provider, read it in your `_build_payload`, and export it to the same fixture.
 
-**On screen:** *Customize Form* → Sales Invoice / Company / Address → fields whose names start with `custom_` and module `einvoice_erpgulf`.
+**On screen:** *Customize Form* → Sales Invoice / Company / Address → fields whose names start with `custom_` and module `zinye_einvoice`.
 
 ## 8. Configure and switch on
 
@@ -329,7 +329,7 @@ A country is a profile class plus one line in `hooks.py`; providers come after, 
 1. **Pick the standard.** PINT (`core/standards/pint`) for the UAE-style markets — Oman, Singapore, Malaysia, Australia/NZ, Japan. EN 16931 / BIS 3.0 (`core/standards/en16931`) for Europe. If the country uses neither (CII / Factur-X, a clearance platform), that is a new folder under `core/standards/` first.
 2. **Write `countries/<cc>/profile.py`.** Subclass the standard and set only what is national: `country_code`, `country_name`, `authority_short`, `provider_label`, `currency` and `currency_decimals`, `endpoint_scheme`, `endpoint_id_from_tax_id`, `region_field` / `region_codes` / `region_required`, `tax_codes` if narrower, `pint_suffix` (PINT) and `validate_document` for national rules. `countries/om/profile.py` is the shortest example; `countries/be/profile.py` shows a European one.
 3. **Add country fields** in `countries/<cc>/fixtures/custom_field.json` — the region field on Address if the country has one, and any national registration fields. Re-declaring a shared field there (for example `Customer-custom_legal_registration_identifier_type` with a country-specific label) changes its label on sites in that country. These are installed by `bench migrate` for every country that has a Company.
-4. **Register** it: `einvoice_countries["<Country name as on Company.country>"] = "einvoice_erpgulf.countries.<cc>.profile.<Cc>Profile"` and an empty `"<CC>": {}` under `einvoice_providers`.
+4. **Register** it: `einvoice_countries["<Country name as on Company.country>"] = "zinye_einvoice.countries.<cc>.profile.<Cc>Profile"` and an empty `"<CC>": {}` under `einvoice_providers`.
 5. **Providers.** Each is `countries/<cc>/providers/<name>/adapter.py`. If the same ASP is accredited in the new country, copy its adapter folder into `countries/<cc>/providers/<name>/`, adjust it for that country's API, and register it under the new country code. Never import from another country's folder. For a provider that takes UBL XML rather than JSON (every European access point), `submit_invoice` is `xml = self.build_ubl(doc)` followed by the POST; `core/standards/ubl/builder.py` does the document from the profile.
 6. **Test** with the Testing Guide section 10 (and section 9 for each of its providers) on a Company whose Country is the new one; the ribbon labels, dropdown wording and address validation should all read as that country's.
 
@@ -337,4 +337,4 @@ A country is a profile class plus one line in `hooks.py`; providers come after, 
 
 ## 12. Read more
 
-`README.md` for the overview and the migration from `uae_erpgulf`, `docs/TESTING_GUIDE.md` for the test rows, `docs/USER_GUIDE.md` for what the customer sees, `core/registry.py` for how countries and providers are resolved, and `core/standards/__init__.py` for the full profile contract, and `docs/COUNTRIES.md` for the country-by-country facts a profile is built from.
+`README.md` for the overview, `docs/TESTING_GUIDE.md` for the test rows, `docs/USER_GUIDE.md` for what the customer sees, `core/registry.py` for how countries and providers are resolved, and `core/standards/__init__.py` for the full profile contract, and `docs/COUNTRIES.md` for the country-by-country facts a profile is built from.
