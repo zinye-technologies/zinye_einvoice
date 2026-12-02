@@ -42,6 +42,7 @@ einvoice_countries = {
     "United Arab Emirates": "zinye_einvoice.countries.ae.profile.AeProfile",
     "Oman": "zinye_einvoice.countries.om.profile.OmProfile",
     "Belgium": "zinye_einvoice.countries.be.profile.BeProfile",
+    "Nigeria": "zinye_einvoice.countries.ng.profile.NgProfile",
 }
 
 
@@ -87,6 +88,19 @@ einvoice_providers = {
         "A-Cube": "zinye_einvoice.countries.be.providers.acube.adapter.ACubeAdapter",
     
     },
+    "NG": {
+        # Nigeria clears invoices on the NRS Merchant Buyer Solution. Both routes
+        # send the same NRS JSON (countries/ng/nrs/): straight to MBS with the
+        # taxpayer's own keys, or through an accredited SI / Access Point Provider.
+        "NRS MBS (direct)": "zinye_einvoice.countries.ng.providers.nrs_mbs.adapter.NrsMbsAdapter",
+        "NRS Access Point Provider": "zinye_einvoice.countries.ng.providers.nrs_app.adapter.NrsAccessPointAdapter",
+    },
+}
+
+
+# Print formats: {{ nrs_qr_image(doc) }} renders a Nigerian invoice's QR code.
+jinja = {
+    "methods": ["zinye_einvoice.countries.ng.nrs.qr.nrs_qr_image"],
 }
 
 

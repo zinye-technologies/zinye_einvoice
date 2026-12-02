@@ -58,6 +58,10 @@ class BaseProfile:
 	region_required = False  # throw when a domestic address has no recognised region
 	uom_piece_code = "EA"
 
+	# ---- which invoices the company sends ------------------------------
+	# Nigeria sends sales invoices only (purchase invoices arrive through NRS).
+	sent_doctypes = ("Sales Invoice", "Purchase Invoice")
+
 	# ---- generic helpers (rarely overridden) ----------------------------
 	def money(self, value):
 		return numbers.money(value, self.currency_decimals)
@@ -133,6 +137,11 @@ class BaseProfile:
 	def validate_document(self, doc):
 		"""Country rules checked before an invoice is sent. Default: none."""
 		return None
+
+	def requires_party_address(self, doc):
+		"""Must the buyer (sales) / supplier (purchase) have a full address
+		before the invoice is sent? Countries with B2C receipts override."""
+		return True
 
 	def ui_labels(self):
 		return {

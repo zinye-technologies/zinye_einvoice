@@ -116,7 +116,7 @@ def sync_pending_invoices():
                 if status in _final_statuses(adapter):
                     # Final already. Only a reported invoice can still be
                     # waiting for its XML / PDF; rejected / failed never get one.
-                    if status != "reported":
+                    if status != "reported" or not _flag(adapter, "HAS_PROVIDER_DOCUMENTS", True):
                         continue
                     if _flag(adapter, "ATTACH_DOCUMENTS_IN_SYNC", True):
                         attach_missing_documents(doctype, row.name)
