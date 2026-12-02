@@ -221,15 +221,24 @@ class NrsApiAdapter(BaseAdapter):
 		return None
 
 	# ---------------------------------------------------------- settings buttons
+	def _auth_check(self, config):
+		"""GET /confirm for an IRN that cannot exist; only the keys are tested."""
+		irn = f"{nrs_codes.AUTH_CHECK_INVOICE_NO}-{config['service_id']}-{nrs_codes.AUTH_CHECK_DATE}"
+		return self._request("GET", nrs_codes.CONFIRM_PATH.format(irn=irn))
+
 	def verify_auth(self):
 		ok, message = False, ""
 		try:
 			config = self.nrs_config()
-			r = self._request("GET", nrs_codes.ENTITY_PATH.format(business_id=config["business_id"]))
-			if r.ok:
-				ok, message = True, _("Connected. Business {0} found.").format(config["business_id"])
+			r = self._auth_check(config)
+			if r.status_code in (401, 403):
+				message = _("NRS refused the API key or secret (HTTP {0}): {1}").format(
+					r.status_code, str(_body(r))[:300]
+				)
+			elif r.status_code >= 500:
+				message = _("NRS is not answering (HTTP {0}). Try again later.").format(r.status_code)
 			else:
-				message = f"HTTP {r.status_code}: {str(_body(r))[:300]}"
+				ok, message = True, _("Connected. NRS accepted the API key and secret.")
 		except Exception as e:
 			frappe.log_error(frappe.get_traceback(), f"{self.PROVIDER_NAME} Verify Error")
 			message = str(e)
@@ -242,8 +251,7 @@ class NrsApiAdapter(BaseAdapter):
 		return {"status": "success" if ok else "error", "message": message}
 
 	def get_participant_details(self):
-		config = self.nrs_config()
-		r = self._request("GET", nrs_codes.ENTITY_PATH.format(business_id=config["business_id"]))
+		r = self._auth_check(self.nrs_config())
 		return {"http_status": r.status_code, "response": _body(r)}
 
 

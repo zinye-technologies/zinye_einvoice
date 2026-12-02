@@ -533,6 +533,18 @@ def test_mbs_needs_key_and_secret(api):
 		api.get_auth_headers()
 
 
+@pytest.mark.parametrize(
+	"status, ok",
+	[(404, True), (400, True), (200, True), (401, False), (403, False), (503, False)],
+)
+def test_test_auth_checks_only_the_keys(api, status, ok):
+	api.replies = {"/confirm/": [FakeResponse(status, {"message": "x"})]}
+	result = api.verify_auth()
+	assert result["status"] == ("success" if ok else "error")
+	assert paths(api) == [("GET", "/api/v1/invoice/confirm/AUTHCHECK-ABCD1234-19700101")]
+	assert api.settings.last_test_status == ("Passed" if ok else "Failed")
+
+
 def test_country_fixture_is_consistent():
 	import os
 

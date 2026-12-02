@@ -6,8 +6,14 @@ accredited System Integrator. NRS announces on einvoice.nrs.gov.ng that
 self-integrating taxpayers can report directly with their own API keys.
 
 E-Invoice Settings: Auth Type "api_key", API Key and API Secret from the MBS
-dashboard, Base URL of the MBS environment (sandbox or production), and the
-Nigerian fields (Business ID, Service ID, Public Key, Certificate).
+dashboard, Base URL of the MBS environment, and the Nigerian fields
+(Business ID, Service ID, Public Key, Certificate).
+
+Where each value is on the MBS portal (einvoice.nrs.gov.ng, My Account >
+API Integration): Base URL (https://sandbox.einvoice.nrs.gov.ng for the
+sandbox), Business ID, API Key, Client secret (our API Secret), and the IRN
+Template, whose middle part is the 8-character Service ID. Public Key and
+Certificate come from the crypto_keys.txt under Manage Cryptographic Keys.
 """
 
 import frappe
