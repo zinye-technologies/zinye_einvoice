@@ -14,6 +14,7 @@ from frappe.model.document import Document
 class EInvoiceSettings(Document):
 	def validate(self):
 		self.check_provider_registered()
+		self.apply_provider_defaults()
 		self.check_duplicate()
 		self.check_auth_fields()
 		self.enforce_single_enabled_environment()
@@ -62,6 +63,17 @@ class EInvoiceSettings(Document):
 			frappe.throw(
 				_("The certificate must be attached as a private file. Remove it and attach it again with 'Is Private' ticked.")
 			)
+	def apply_provider_defaults(self):
+		"""The provider decides the Auth Type; an empty Base URL takes the
+		provider's address for this Environment when the adapter knows it."""
+		from zinye_einvoice.core.registry import get_provider_defaults
+
+		defaults = get_provider_defaults(self.company, self.provider, self.get("custom_environment"))
+		if defaults.get("auth_type"):
+			self.auth_type = defaults["auth_type"]
+		if defaults.get("base_url") and not self.base_url:
+			self.base_url = defaults["base_url"]
+
 	def check_auth_fields(self):
 		if self.auth_type == "api_key" and not self.get_password("api_key", raise_exception=False):
 			frappe.throw(_("Please enter the API Key for Auth Type api_key."))

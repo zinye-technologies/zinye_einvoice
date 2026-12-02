@@ -23,8 +23,12 @@ def clear_cached_token(settings_name):
 
 
 class BaseAdapter:
-   
+
     AUTO_FETCH_DOCUMENTS_ON_SUBMIT = True
+    # Filled in on E-Invoice Settings when this provider is chosen: the Auth
+    # Type it uses (None: the user picks) and its API address per Environment.
+    AUTH_TYPE = None
+    BASE_URLS = {}  # noqa: RUF012  (read-only per-class constant)
 
     def __init__(self, settings, profile=None):
         """settings: the active E-Invoice Settings doc for one

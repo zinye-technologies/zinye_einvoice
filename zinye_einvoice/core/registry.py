@@ -152,6 +152,35 @@ def assert_provider_registered(provider, company=None, country_code=None):
 	)
 
 
+def adapter_class_for(company, provider):
+	"""The adapter class registered for ``provider`` in the company's country, or None."""
+	if not (company and provider):
+		return None
+	dotted_path = _providers().get(country_code_of(company), {}).get(provider)
+	return frappe.get_attr(dotted_path) if dotted_path else None
+
+
+@frappe.whitelist()
+def get_provider_defaults(company: str, provider: str, environment: str | None = None):
+	"""What E-Invoice Settings fills in when a provider is chosen: its Auth
+	Type and, for the given Environment, its Base URL (None when unknown)."""
+	try:
+		adapter_class = adapter_class_for(company, provider)
+	except Exception:
+		frappe.clear_last_message()
+		adapter_class = None
+	if not adapter_class:
+		return {}
+	from zinye_einvoice.core.base import BaseAdapter
+
+	return {
+		"auth_type": adapter_class.AUTH_TYPE,
+		"base_url": (adapter_class.BASE_URLS or {}).get(environment or ""),
+		# NRS clears synchronously and has no webhooks: the form hides the tab.
+		"uses_webhooks": adapter_class.register_webhook is not BaseAdapter.register_webhook,
+	}
+
+
 def get_adapter(settings):
 	"""settings: an E-Invoice Settings doc. Returns an adapter
 	instance bound to that row and to the company's country profile."""
