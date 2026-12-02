@@ -330,11 +330,12 @@ def mark_setup_done():
 
 
 # ---------------------------------------------------------------- Frappe setup wizard
-def setup_wizard_complete(args=None):
-	"""hooks.setup_wizard_complete: the new site ticked "Set up e-invoicing"
-	on our slide; send the first System Manager to the setup page."""
-	args = args or {}
-	if frappe.utils.cint(args.get("einvoice_enable")):
+def setup_wizard_complete(wizard_values=None):
+	"""hooks.setup_wizard_complete (called with the wizard's values): the new
+	site ticked "Set up e-invoicing" on our slide; send the first System
+	Manager to the setup page."""
+	wizard_values = wizard_values or {}
+	if frappe.utils.cint(wizard_values.get("einvoice_enable")):
 		frappe.defaults.set_global_default(PENDING_DEFAULT, 1)
 
 
