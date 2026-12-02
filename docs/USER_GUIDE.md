@@ -8,6 +8,16 @@ Terms used throughout: **ASP** is the provider that carries your invoice to the 
 
 ## 1. One-time setup
 
+### 1.0 Set Up E-Invoicing (recommended)
+
+**E-Invoice workspace → Set Up E-Invoicing** (also the *Set Up E-Invoicing* button on E-Invoice Settings, and the first step of the workspace's onboarding). On a new site, tick *Set up e-invoicing* on the **E-Invoicing** slide of the first-run setup wizard and the page is offered as soon as the wizard finishes.
+
+1. **Company and provider.** Pick the company (only companies in a supported country are listed), the provider and the Environment. Start on *Sandbox*.
+2. **Keys and identity.** The page asks only for what that provider uses: API key and secret, or client ID and secret, and so on. The Base URL is filled in for you. For Nigeria it also asks for the NRS Business ID and Service ID, and the whole *crypto_keys.txt* file (paste it as it is), and shows this server's IP for whitelisting on the MBS portal. Then the tax ID (TRN / TIN), saved on the Company, and the Peppol ID only where Peppol is used. Keys you leave blank on a second run stay as they were.
+3. **Test and go live.** The connection is tested straight away. Tick *Use for Submission* and Finish.
+
+Run it again with *Production* when you go live: the production keys are stored next to the sandbox ones on the same row (section 1.2), so you can switch back any time.
+
 ### 1.1 Company
 
 All e-invoicing configuration lives in **E-Invoice Settings** (next section); the *E-Invoice Settings* button on the Company form opens the company's rows. On Company itself only the company's own data is needed:

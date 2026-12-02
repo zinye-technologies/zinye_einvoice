@@ -109,6 +109,13 @@ jinja = {
 # core/setup.py installs the country fields for every country that has a
 # Company and appends every registered provider name to the dropdowns.
 after_install = "zinye_einvoice.core.setup.after_install"
+
+# First-run setup wizard: an "E-Invoicing" slide, then the Set Up
+# E-Invoicing page offered on the desk (core/onboarding.py).
+setup_wizard_requires = "assets/zinye_einvoice/js/setup_wizard.js"
+setup_wizard_complete = "zinye_einvoice.core.onboarding.setup_wizard_complete"
+boot_session = "zinye_einvoice.core.onboarding.boot_session"
+app_include_js = ["/assets/zinye_einvoice/js/einvoice_desk.js"]
 after_migrate = "zinye_einvoice.core.setup.after_migrate"
 
 

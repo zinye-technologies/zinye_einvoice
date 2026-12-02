@@ -35,6 +35,39 @@ class NrsMbsAdapter(NrsApiAdapter):
 		"Production": "https://einvoice1.nrs.gov.ng",
 	}
 
+	# Set Up E-Invoicing page (core/onboarding.py): the Nigerian fields asked
+	# after the API key and secret. Each is stored for the Environment chosen
+	# there, since MBS test mode and production mode have their own values.
+	SETUP_FIELDS = (
+		{
+			"fieldname": "custom_nrs_business_id",
+			"label": "NRS Business ID",
+			"fieldtype": "Data",
+			"reqd": 1,
+			"description": "MBS portal > My Account > API Integration, in the same mode (test or production) as the Environment.",
+		},
+		{
+			"fieldname": "custom_nrs_service_id",
+			"label": "NRS Service ID",
+			"fieldtype": "Data",
+			"reqd": 1,
+			"description": "The 8 characters in the middle of the IRN template shown in that mode, e.g. INV001-<b>B0B17AB7</b>-20260101.",
+		},
+		{
+			"fieldname": "custom_nrs_public_key",
+			"label": "Contents of crypto_keys.txt",
+			"fieldtype": "Small Text",
+			"secret": 1,
+			"reqd": 1,
+			"description": "MBS portal > Manage Cryptographic Keys > download, then paste the whole file here. "
+			"Use the keys generated in the same mode (test or production) as the Environment.",
+		},
+	)
+	SETUP_NOTES = (
+		"NRS only accepts API calls from whitelisted server IP addresses. In the MBS portal, open "
+		"My Account > API Integration and add this server's IP before you test the connection."
+	)
+
 	def get_auth_headers(self, extra=None):
 		key = self._password("api_key")
 		secret = self._password("api_secret")

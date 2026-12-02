@@ -1,0 +1,29 @@
+{
+ "allow_roles": [
+  {
+   "role": "System Manager"
+  }
+ ],
+ "creation": "2026-12-02 20:30:00.000000",
+ "docstatus": 0,
+ "doctype": "Module Onboarding",
+ "documentation_url": "https://github.com/zinye-technologies/zinye_einvoice/blob/main/docs/USER_GUIDE.md",
+ "idx": 0,
+ "is_complete": 0,
+ "modified": "2026-12-02 20:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "E-Invoice",
+ "name": "E-Invoice",
+ "owner": "Administrator",
+ "steps": [
+  {
+   "step": "E-Invoice Run Setup"
+  },
+  {
+   "step": "E-Invoice Send Test Invoice"
+  }
+ ],
+ "subtitle": "Provider, keys, connection test, first invoice.",
+ "success_message": "E-invoicing is set up.",
+ "title": "Let's set up e-invoicing"
+}
