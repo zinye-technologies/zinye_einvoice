@@ -28,6 +28,43 @@ def countries_in_use():
 	return sorted({r.country for r in rows if r.country in known})
 
 
+def country_field_keys():
+	"""{country name: {(doctype, fieldname), ...}} from every country fixture."""
+	out = {}
+	for country in _countries():
+		path = _country_fixture_path(get_profile_for_country(country))
+		if os.path.exists(path):
+			out[country] = {(e["dt"], e["fieldname"]) for e in frappe.get_file_json(path)}
+	return out
+
+
+def remove_unused_country_fields():
+	"""Delete Custom Fields that belong only to countries with no Company on
+	this site (left over from when the shared fixture carried them), and
+	untag the in-use ones from module E-Invoice so export-fixtures keeps them
+	out of the shared fixture. Fields also listed in the shared fixture are
+	never touched."""
+	shared_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures", "custom_field.json")
+	shared = {(e["dt"], e["fieldname"]) for e in frappe.get_file_json(shared_path)}
+	by_country = country_field_keys()
+	in_use = set(countries_in_use())
+	keep = set().union(*(keys for c, keys in by_country.items() if c in in_use)) if in_use else set()
+
+	removed = []
+	for country, keys in by_country.items():
+		for dt, fieldname in sorted(keys - shared):
+			name = frappe.db.get_value("Custom Field", {"dt": dt, "fieldname": fieldname})
+			if not name:
+				continue
+			if (dt, fieldname) in keep:
+				frappe.db.set_value("Custom Field", name, "module", None, update_modified=False)
+			else:
+				frappe.delete_doc("Custom Field", name, force=True, ignore_permissions=True)
+				removed.append(name)
+	frappe.clear_cache()
+	return removed
+
+
 def sync_country_fields(countries=None):
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
@@ -45,7 +82,10 @@ def sync_country_fields(countries=None):
 			if multi and entry.get("dt") == "Company":
 				continue
 			entry = dict(entry)
-			for key in ("doctype", "name", "modified", "creation", "owner", "modified_by", "docstatus", "idx"):
+			# "module" too: fields tagged E-Invoice are exported into the shared
+			# fixture by `bench export-fixtures`, which put every country's
+			# fields on every site before (tests/unit/test_country_fields.py).
+			for key in ("doctype", "name", "modified", "creation", "owner", "modified_by", "docstatus", "idx", "module"):
 				entry.pop(key, None)
 			dt = entry.pop("dt")
 			fields.setdefault(dt, []).append(entry)
