@@ -15,6 +15,10 @@ frappe.ui.form.on("E-Invoice Settings", {
     refresh: function (frm) {
         set_provider_label(frm);
         apply_provider_defaults(frm);
+        frm.add_custom_button(__("Set Up E-Invoicing"), function () {
+            frappe.route_options = { company: frm.doc.company };
+            frappe.set_route("e-invoice-setup");
+        });
         if (frm.is_new()) {
             return;
         }
@@ -180,5 +184,8 @@ function show_environment_intro(frm, defaults) {
     let text = live
         ? __("Environment is Production: invoices are reported for real with the keys in the Production section.")
         : __("Environment is {0}: invoices go to the sandbox with the keys in the Sandbox / Pre-Production section. Nothing is reported for real.", [__(env)]);
+    if (defaults && defaults.requires_ip_whitelist) {
+        text += " " + __("This provider only accepts calls from whitelisted server IPs: Set Up E-Invoicing shows this server's IP.");
+    }
     frm.set_intro(text, live ? "orange" : "blue");
 }
