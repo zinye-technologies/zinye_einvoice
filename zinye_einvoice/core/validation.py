@@ -46,9 +46,13 @@ def validate_accredited_service_provider(doc, method=None):
 
     # Country rules (profile.validate_document) before anything is sent.
     country = frappe.get_cached_value("Company", doc.company, "country")
-    get_profile_for_country(country).validate_document(doc)
+    profile = get_profile_for_country(country)
+    if doc.doctype not in profile.sent_doctypes:
+        return  # e.g. Nigerian purchase invoices: received, never sent
+    profile.validate_document(doc)
 
-    validate_party_address(doc)
+    if profile.requires_party_address(doc):
+        validate_party_address(doc)
 
 
 def get_address_required_fields():

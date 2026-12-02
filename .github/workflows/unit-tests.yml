@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install test dependencies
-        run: pip install pytest lxml requests saxonche
+        run: pip install pytest lxml requests saxonche cryptography
       - name: Cache compiled Peppol rules
         uses: actions/cache@v4
         with:

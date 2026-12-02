@@ -121,6 +121,8 @@ def queue_invoice(doc, method=None):
 
 	if doc.doctype not in INVOICE_DOCTYPES or not is_einvoice_enabled(doc.company):
 		return
+	if not country_sends(doc):
+		return
 	if has_document_id(doc.get("custom_document_id")):
 		return
 	fields = {
@@ -135,6 +137,13 @@ def queue_invoice(doc, method=None):
 	enqueue_send(doc.doctype, doc.name)
 
 
+def country_sends(doc):
+	"""Does the company's country send this kind of invoice at all?"""
+	from zinye_einvoice.core.registry import get_profile
+
+	return doc.doctype in get_profile(doc.company).sent_doctypes
+
+
 def _stale_after():
 	"""custom_einvoice_next_retry while Queued / Sending: when the sweep may
 	assume the job was lost. While Retrying it is the retry time itself."""
@@ -145,6 +154,8 @@ def requeue(doc):
 	"""Send again on request (button, bulk send): resets the retry count."""
 	if doc.docstatus != 1:
 		frappe.throw(_("Submit the invoice first."))
+	if not country_sends(doc):
+		frappe.throw(_("{0}s are not sent for e-invoicing in this company's country.").format(doc.doctype))
 	status = doc.get("custom_einvoice_status") or ""
 	reporting = (doc.get("custom_reporting_status") or "").lower()
 	accepted = status == STATUS_SUCCESS or has_document_id(doc.get("custom_document_id"))
