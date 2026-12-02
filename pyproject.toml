@@ -18,6 +18,11 @@ build-backend = "flit_core.buildapi"
 # These dependencies are only installed when developer mode is enabled
 [tool.bench.dev-dependencies]
 # package_name = "~=1.1.0"
+[tool.pytest.ini_options]
+# Bench-free unit tests (fake frappe, see tests/fake_frappe.py).
+# Frappe's own `bench run-tests` does not look in this folder.
+testpaths = ["tests/unit"]
+
 [tool.ruff]
 line-length = 110
 target-version = "py310"
