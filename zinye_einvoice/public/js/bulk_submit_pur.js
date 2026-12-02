@@ -48,7 +48,7 @@ extend_listview_event("Purchase Invoice", "onload", function (listview) {
                     invoices: invoice_names
                 },
                 freeze: true,
-                freeze_message: __("Submitting e-invoices..."),
+                freeze_message: __("Queueing e-invoices..."),
 
                 callback: function (r) {
 
@@ -57,22 +57,15 @@ extend_listview_event("Purchase Invoice", "onload", function (listview) {
                         return;
                     }
 
-                    let msg = "";
-
-                    // if (r.message.success && r.message.success.length) {
-                    //     msg += "<b>Submitted Successfully:</b><br>" +
-                    //         r.message.success.join("<br>") + "<br><br>";
-                    // }
-
-                    if (r.message.skipped && r.message.skipped.length) {
-                        msg += "<b>Skipped (Already Submitted):</b><br>" +
-                            r.message.skipped.join("<br>") + "<br><br>";
-                    }
-
-                    if (r.message.failed && r.message.failed.length) {
-                        msg += "<b>Failed:</b><br>" +
-                            r.message.failed.join("<br>");
-                    }
+                    const section = (title, names) =>
+                        names && names.length
+                            ? "<b>" + title + "</b><br>" +
+                              names.map((n) => frappe.utils.escape_html(n)).join("<br>") + "<br><br>"
+                            : "";
+                    const msg =
+                        section(__("Queued for sending (statuses update as the provider answers):"), r.message.success) +
+                        section(__("Skipped (already accepted, or e-invoicing is off for the company):"), r.message.skipped) +
+                        section(__("Not queued:"), r.message.failed);
 
                     frappe.msgprint(msg || __("No invoices processed."));
 

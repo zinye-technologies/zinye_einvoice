@@ -11,6 +11,7 @@ Usage (see tests/conftest.py, which installs it automatically):
     store.add("Company", "Acme", company_name="Acme", tax_id="BE0123456789")
 """
 
+import datetime
 import json
 import re
 import sys
@@ -60,6 +61,13 @@ class Doc:
 		self.__dict__.update(fields)
 
 
+class StoredDoc(_dict):
+	"""A document from the store: also has db_set, like a real Document."""
+
+	def db_set(self, fieldname, value=None, update_modified=True, **kwargs):
+		sys.modules["frappe"].db.set_value(self.doctype, self.name, fieldname, value)
+
+
 class Store:
 	"""Documents by (doctype, name)."""
 
@@ -70,7 +78,7 @@ class Store:
 		self.docs.clear()
 
 	def add(self, doctype, name, **fields):
-		doc = _dict(doctype=doctype, name=name, **fields)
+		doc = StoredDoc(doctype=doctype, name=name, **fields)
 		self.docs[(doctype, name)] = doc
 		return doc
 
@@ -81,6 +89,9 @@ class Store:
 
 
 store = Store()
+
+# frappe.utils.now_datetime() in tests: fixed, so retry times are predictable
+NOW = datetime.datetime(2026, 12, 2, 12, 0, 0)
 
 
 def _pick(doc, fieldname, as_dict):
@@ -104,6 +115,77 @@ class _DB:
 		if doc is None:
 			return None
 		return _pick(doc, fieldname, as_dict)
+
+	def set_value(self, doctype, name, fieldname, value=None, update_modified=True):
+		doc = store.docs[(doctype, name)]
+		values = fieldname if isinstance(fieldname, dict) else {fieldname: value}
+		doc.update(values)
+		self.writes.append((doctype, name, dict(values)))
+
+	def commit(self):
+		self.commits += 1
+
+	def rollback(self):
+		self.rollbacks += 1
+
+	def reset(self):
+		self.writes = []
+		self.commits = 0
+		self.rollbacks = 0
+
+
+def _matches(value, condition):
+	if not isinstance(condition, list):
+		return value == condition
+	op, operand = condition
+	if op == "in":
+		return value in operand
+	if op == "<=":
+		return value is not None and value <= operand
+	if op == ">=":
+		return value is not None and value >= operand
+	raise NotImplementedError(op)
+
+
+def _get_all(doctype, filters=None, pluck=None, limit=None, **kwargs):
+	rows = [
+		doc
+		for (dt, _name), doc in store.docs.items()
+		if dt == doctype and all(_matches(doc.get(k), c) for k, c in (filters or {}).items())
+	]
+	rows = rows[:limit] if limit else rows
+	return [r.get(pluck) for r in rows] if pluck else rows
+
+
+class _Cache:
+	"""The few Redis calls the app makes (frappe.cache())."""
+
+	def __init__(self):
+		self.data = {}
+
+	def make_key(self, key):
+		return f"test.local|{key}"
+
+	def set(self, key, value, nx=False, ex=None):
+		if nx and key in self.data:
+			return None
+		self.data[key] = value
+		return True
+
+	def delete(self, key):
+		self.data.pop(key, None)
+
+
+class Recorder:
+	"""Collects calls to frappe.enqueue, frappe.log_error, etc. for asserts."""
+
+	def __init__(self):
+		self.reset()
+
+	def reset(self):
+		self.enqueued = []
+		self.errors = []
+		self.realtime = []
 
 
 def _throw(msg, exc=ValidationError, title=None, **kwargs):
@@ -149,6 +231,18 @@ def build_module():
 	frappe.as_json = lambda obj, indent=1: json.dumps(obj, indent=indent, default=str)
 	frappe.whitelist = lambda *a, **k: lambda fn: fn
 	frappe.local = types.SimpleNamespace(site="test.local", message_log=[])
+	frappe.flags = _dict()
+	frappe.conf = _dict()
+	frappe.db.reset()
+	frappe.get_all = _get_all
+	frappe.get_list = _get_all
+	cache = _Cache()
+	frappe.cache = lambda: cache
+	frappe.calls = calls = Recorder()
+	frappe.enqueue = lambda method, **kwargs: calls.enqueued.append((method, kwargs))
+	frappe.log_error = lambda message=None, title=None, **k: calls.errors.append((title, message))
+	frappe.get_traceback = lambda *a, **k: "Traceback (fake)"
+	frappe.publish_realtime = lambda *a, **k: calls.realtime.append((a, k))
 
 	utils = types.ModuleType("frappe.utils")
 	utils.strip_html = lambda text: re.sub(r"<[^>]+>", "", text or "")
@@ -156,9 +250,26 @@ def build_module():
 		round(float(value or 0), precision) if precision is not None else float(value or 0)
 	)
 	utils.cint = lambda value: int(value or 0)
+	utils.now_datetime = lambda: NOW
+	utils.add_to_date = lambda date, days=0, hours=0, minutes=0, seconds=0, **k: (
+		date + datetime.timedelta(days=days, hours=hours, minutes=minutes, seconds=seconds)
+	)
 	frappe.utils = utils
 
 	return frappe, utils
+
+
+def reset():
+	"""Between tests (conftest.py): empty the store and forget recorded calls."""
+	store.reset()
+	frappe = sys.modules.get("frappe")
+	if getattr(frappe, "_is_fake", False):
+		frappe.db.reset()
+		frappe.calls.reset()
+		frappe.cache().data.clear()
+		frappe.flags.clear()
+		frappe.conf.clear()
+		frappe.local.message_log.clear()
 
 
 def install():

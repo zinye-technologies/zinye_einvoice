@@ -130,8 +130,9 @@ Test data used below (adjust to what your ASP sandbox accepts):
 
 | # | Test | Steps | Expected |
 | --- | --- | --- | --- |
-| 8.1 | ASP unreachable | Set *Base URL Override* to `https://10.255.255.1` (non-routable), submit an invoice | Submit completes in ERPNext after the timeout; "E-Invoice processing failed: …"; status *Not Submitted*; Error Log entry *E-Invoice Submit Error*. Clear the override |
-| 8.2 | Wrong credentials mid-flight | Break the secret, submit | ASP 401 in *E-Invoice Response*; status *Not Submitted*; *Send Invoice* available after fixing |
+| 8.1 | ASP unreachable | Set *Base URL Override* to `https://10.255.255.1` (non-routable), submit an invoice | Submit completes at once; status *Queued*, then *Retrying* with *Next Retry* about a minute later and a timeout in *Last Send Error*; Error Log entry *E-Invoice Send Error*. Clear the override; at the next retry the status becomes *Success* |
+| 8.2 | Wrong credentials mid-flight | Break the secret, submit | ASP 401 in *Submit Response*; status *Failed* (not retried) with the 401 in *Last Send Error*; *Send Invoice* available after fixing |
+| 8.3 | Worker restart | Stop the workers (`bench` / supervisor), submit an invoice, start them again after 20 minutes | Status *Queued* while stopped; within a minute of the restart it is sent. The invoice is sent once (one Document ID, one success log row) |
 | 8.3 | Disabled row | Untick *Enabled* on the settings row, submit | Blocked: "No enabled E-Invoice Settings found…" |
 | 8.4 | Provider switch | Change Company to another ASP that has its own enabled settings row; submit | Goes to the new ASP (check *Submit Response* for its format); old invoices keep their statuses |
 | 8.5 | Unsupported button | On an ASP without PDF download (if any), *Get Document → PDF* | "PDF download is not supported by …", no traceback |

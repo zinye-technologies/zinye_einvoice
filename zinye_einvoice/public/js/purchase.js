@@ -5,10 +5,7 @@ frappe.ui.form.on("Purchase Invoice", {
 
         if (
             frm.doc.docstatus === 1 &&
-            (
-                frm.doc.custom_einvoice_status === "Not Submitted" ||
-                ["failed", "rejected"].includes((frm.doc.custom_reporting_status || "").toLowerCase())
-            )
+            einvoice_can_send(frm)
         ) {
 
             frm.add_custom_button(
@@ -21,10 +18,10 @@ frappe.ui.form.on("Purchase Invoice", {
                             invoice_name: frm.doc.name
                         },
                         freeze: true,
-                        freeze_message: __("Generating and sending E-Invoice..."),
+                        freeze_message: __("Queueing E-Invoice..."),
                         callback(r) {
                             if (!r.exc) {
-                                frappe.msgprint(__("E-Invoice processed successfully"));
+                                frappe.show_alert({ message: __("E-Invoice queued. It is sent in the background."), indicator: "blue" });
                                 frm.reload_doc();
                             }
                         }
@@ -38,7 +35,7 @@ frappe.ui.form.on("Purchase Invoice", {
 });
 frappe.ui.form.on("Purchase Invoice", {
     refresh: function (frm) {
-        if (!frm.doc.__islocal && frm.doc.custom_einvoice_status !== "Not Submitted") {
+        if (!frm.doc.__islocal && frm.doc.custom_einvoice_status === "Success") {
 
             // Hide Get Document Status once reported
             const is_reported = ["reported", "rejected", "delivered"].includes(

@@ -93,9 +93,15 @@ Hover the small info icon next to each field for a one-line explanation; clickin
 ### 2.2 What happens on Submit
 
 1. Before submit, the app looks for the company's E-Invoice Settings row with *Use for Submission* ticked. Without one the invoice submits normally and nothing is sent. With one, the provider and the country rules are checked; submit is blocked with a message naming what is missing.
-2. On submit, the invoice is sent to the ASP. A dialog **E-Invoice Response** shows the HTTP status and the ASP's reply. Close it; the invoice is submitted either way.
+2. On submit, the invoice is queued and a background worker sends it to the ASP, usually within seconds. Submit never waits for the ASP, and an ASP that is slow or down does not block anyone. Reload the invoice to see the result.
 3. The invoice now shows, in the *UAE E-Invoicing* section:
-   - **E-Invoice Status**: *Success* (ASP accepted) or *Not Submitted* (ASP rejected or unreachable).
+   - **E-Invoice Status**:
+     - *Queued*: waiting for a worker.
+     - *Sending*: being sent right now.
+     - *Retrying*: a temporary problem (network, timeout, ASP busy or down). It is tried again automatically after 1, 5, 15, 60 and 180 minutes. **Next Retry** shows when, and **Last Send Error** shows why.
+     - *Failed*: the ASP turned it down (for example a validation error), or every retry failed. **Last Send Error** says why; a red banner on the form repeats it. Fix the data and press *Send Invoice*.
+     - *Success*: the ASP accepted it.
+   - **Send Attempts**: how many times it was sent since it was last queued.
    - **Reporting Status**: *pending* right after submit, then *reported*, *rejected* or *failed* from the FTA.
    - **Document ID**: the ASP's reference; needed for every later status check.
    - **Submit Response** / **Document Status Response**: raw replies, for support.
@@ -107,9 +113,9 @@ Hover the small info icon next to each field for a one-line explanation; clickin
 
 | Button | Where | Shown when | What it does |
 | --- | --- | --- | --- |
-| Send Invoice | *UAE E-Invoice* menu | Status is *Not Submitted*, or Reporting Status is *failed* | Resubmits the invoice to the ASP after you fixed the data |
-| Get Document Status | Toolbar | Submitted and not yet *reported* | Asks the ASP for the latest FTA status and shows a **Document Status** dialog (green = reported, orange = pending, red = error) |
-| Get Document → XML / PDF | *Get Document* menu | Submitted; hidden once the file is attached | Fetches the FTA XML or PDF and attaches it |
+| Send Invoice | *E-Invoice* menu | Status is *Not Submitted*, *Failed* or *Retrying*, or Reporting Status is *failed* / *rejected* | Queues the invoice again (and resets the retry count). After a *failed* / *rejected* report, a new document is sent and the old Document ID is noted in *Last Send Error* |
+| Get Document Status | Toolbar | Status *Success* and not yet *reported* | Asks the ASP for the latest FTA status and shows a **Document Status** dialog (green = reported, orange = pending, red = error) |
+| Get Document → XML / PDF | *Get Document* menu | Status *Success*; hidden once the file is attached | Fetches the FTA XML or PDF and attaches it |
 
 You rarely need these: the scheduler performs the status check and attachment for every pending invoice every five minutes, and webhooks update the status as soon as the ASP sends them.
 
@@ -125,7 +131,7 @@ For a credit note against an invoice that is not in ERPNext: tick *Allow Credit 
 
 ### 2.6 Sending many invoices at once
 
-In the **Sales Invoice list**, select two or more invoices → *Actions → Send Invoices to FTA Submission*. Draft invoices are submitted (which sends them); already-submitted ones are resent; invoices with status *Success* are skipped. The result dialog lists *Submitted Successfully*, *Skipped (Already Submitted)* and *Failed* with the reason for each failure. The action needs at least two selected invoices.
+In the **Sales Invoice list**, select two or more invoices → *Actions → Send Invoices to FTA Submission*. Draft invoices are submitted (which queues them); submitted ones that are not accepted yet are queued again; invoices with status *Success*, and invoices of companies without e-invoicing, are skipped. The result dialog lists what was *Queued for sending*, *Skipped* and *Not queued* (with the reason). Each invoice then goes through the statuses above on its own. The action needs at least two selected invoices.
 
 ---
 
@@ -181,7 +187,8 @@ For support, send the invoice name, its *Submit Response* or *Document Status Re
 | Address {0} has no recognised Country / needs a recognised UAE emirate | Party or company address incomplete | Fill Country and Emirate on the Address |
 | Invalid VAT Category: … | VAT Category left blank or an unexpected value | Pick one of S, Z, E, AE, O, N |
 | Customer/Supplier … has no PEPPOL ID | Marmin requires a Peppol ID on every party | Fill Peppol ID on the Customer/Supplier |
-| E-Invoice processing failed: … | The ASP call raised an error after the invoice was submitted | Read the message; fix the data; use *Send Invoice* to resend |
+| E-Invoice Status *Failed*, with a red banner | The ASP refused the invoice, or every retry failed | Read *Last Send Error*; fix the data; use *Send Invoice* to send again |
+| E-Invoice Status stays *Queued* | No background worker is running on the site | Check that the bench's workers run (`bench doctor`); stuck invoices are re-queued every minute once they do |
 | … is not supported by {provider} | The button you pressed is not offered by this ASP (e.g. PDF download) | Nothing to fix; use the ASP portal for that document |
 | Failed to fetch document XML/PDF: XML not generated for document … | Documents are produced after reporting; not ready yet | Wait for the scheduler or try again later |
 

@@ -15,6 +15,6 @@ fake_frappe.install()
 
 @pytest.fixture(autouse=True)
 def clean_store():
-	fake_frappe.store.reset()
+	fake_frappe.reset()
 	yield
-	fake_frappe.store.reset()
+	fake_frappe.reset()
