@@ -57,6 +57,10 @@ jobs:
 
       - name: Setup bench
         run: |
+          # The runner's MariaDB 11.x client requires TLS by default; the
+          # mariadb:10.6 service container has none. Applies to bench too,
+          # which shells out to the same client.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
           pip install frappe-bench
           bench init --skip-redis-config-generation --skip-assets --frappe-branch ${{ matrix.branch }} --python "$(which python)" ~/frappe-bench
           mysql --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
