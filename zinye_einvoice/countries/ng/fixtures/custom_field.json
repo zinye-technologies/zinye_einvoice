@@ -57,7 +57,7 @@
   "fieldtype": "Small Text",
   "insert_after": "custom_nrs_column",
   "translatable": 0,
-  "description": "From the dashboard's crypto keys file (PEM or base64). Used to encrypt the invoice QR code."
+  "description": "public_key from crypto_keys.txt (NRS portal > Manage Cryptographic Keys). Pasting the whole file here also works: the certificate moves to NRS Certificate on save."
  },
  {
   "doctype": "Custom Field",
@@ -152,5 +152,16 @@
   "insert_after": "state",
   "translatable": 0,
   "description": "Local Government Area as its NRS code, e.g. NG-LA-IKJ (NRS resources/lgas). Sent to NRS only in that form."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
+  "name": "Customer-custom_is_b2c_customer",
+  "dt": "Customer",
+  "fieldname": "custom_is_b2c_customer",
+  "label": "Is B2C Customer",
+  "fieldtype": "Check",
+  "insert_after": "custom_rc_number",
+  "description": "Consumer (B2C) by default: NRS invoices to this customer go without a buyer TIN."
  }
 ]

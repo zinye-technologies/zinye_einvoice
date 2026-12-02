@@ -30,6 +30,11 @@ class BaseAdapter:
     AUTH_TYPE = None
     BASE_URLS = {}  # noqa: RUF012  (read-only per-class constant)
 
+    @classmethod
+    def prepare_settings(cls, settings):
+        """Tidy an E-Invoice Settings row before it is saved (e.g. split a
+        pasted key file into its fields). Default: nothing."""
+
     def __init__(self, settings, profile=None):
         """settings: the active E-Invoice Settings doc for one
         company. profile: the company's country profile (core/standards);

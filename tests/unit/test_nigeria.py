@@ -534,11 +534,21 @@ def test_mbs_needs_key_and_secret(api):
 
 
 @pytest.mark.parametrize(
-	"status, ok",
-	[(404, True), (400, True), (200, True), (401, False), (403, False), (503, False)],
+	"status, body, ok",
+	[
+		(404, {"message": "invoice not found"}, True),
+		(400, {"message": "irn not found"}, True),
+		(200, {"data": {}}, True),
+		(400, {"error": {"public_message": "unable to validate api key"}}, False),  # NRS bad key
+		(200, "<html>NRS Merchant Buyer Solution</html>", False),  # the portal host
+		(404, {"code": 404, "message": "No route found for this path."}, False),  # api.firsmbs.com
+		(401, {"message": "x"}, False),
+		(403, {"message": "x"}, False),
+		(503, {"message": "x"}, False),
+	],
 )
-def test_test_auth_checks_only_the_keys(api, status, ok):
-	api.replies = {"/confirm/": [FakeResponse(status, {"message": "x"})]}
+def test_test_auth_checks_only_the_keys(api, status, body, ok):
+	api.replies = {"/confirm/": [FakeResponse(status, body)]}
 	result = api.verify_auth()
 	assert result["status"] == ("success" if ok else "error")
 	assert paths(api) == [("GET", "/api/v1/invoice/confirm/AUTHCHECK-ABCD1234-19700101")]
@@ -591,3 +601,19 @@ def test_nrs_provider_fills_auth_type_and_sandbox_url(monkeypatch):
 def test_nigeria_labels_say_tin_and_hide_peppol(ng):
 	labels = ng.ui_labels()
 	assert labels["tax_id_label"] == "TIN" and labels["uses_peppol"] is False
+
+
+def test_pasting_the_whole_crypto_keys_file_splits_it():
+	settings = FakeSettings(
+		custom_nrs_public_key='{\n "public_key": "TFMwdExT", "certificate": "CERT123"\n}',
+		custom_nrs_certificate=None,
+	)
+	NrsMbsAdapter.prepare_settings(settings)
+	assert settings.custom_nrs_public_key == "TFMwdExT"
+	assert settings.custom_nrs_certificate == "CERT123"
+
+
+def test_a_plain_public_key_is_left_alone():
+	settings = FakeSettings(custom_nrs_public_key="TFMwdExT", custom_nrs_certificate="OLD")
+	NrsMbsAdapter.prepare_settings(settings)
+	assert (settings.custom_nrs_public_key, settings.custom_nrs_certificate) == ("TFMwdExT", "OLD")
