@@ -54,3 +54,6 @@ jspm_packages/
 # Aider AI Chat
 .aider*
 .github/workflows/
+
+# Peppol validation rules fetched by tests/peppol/fetch_rules.py
+tests/peppol/.cache/

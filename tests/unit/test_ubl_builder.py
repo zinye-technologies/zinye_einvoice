@@ -26,11 +26,11 @@ NS = {
 # ---------------------------------------------------------------- fixtures
 @pytest.fixture
 def be_parties():
-	store.add("Company", "Zinye BE", company_name="Zinye BE", tax_id="BE0123456789", email="ar@zinye.test")
+	store.add("Company", "Zinye BE", company_name="Zinye BE", tax_id="BE0123456749", email="ar@zinye.test")
 	store.add(
 		"Address", "ZB-Billing", address_line1="Rue 1", city="Brussels", pincode="1000", country="Belgium"
 	)
-	store.add("Customer", "Buyer BV", customer_name="Buyer BV", tax_id="BE0987654321")
+	store.add("Customer", "Buyer BV", customer_name="Buyer BV", tax_id="BE0987654394")
 	store.add(
 		"Address", "BB-Billing", address_line1="Straat 2", city="Gent", pincode="9000", country="Belgium"
 	)
@@ -121,7 +121,7 @@ def test_simple_invoice_totals(be_parties):
 	assert amount(root, "cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount") == "242.00"
 	assert amount(root, "cac:LegalMonetaryTotal/cbc:PayableAmount") == "242.00"
 	assert amount(root, "cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID") == "BE71096123456769"
-	assert amount(root, "cac:AccountingSupplierParty/cac:Party/cbc:EndpointID") == "0123456789"
+	assert amount(root, "cac:AccountingSupplierParty/cac:Party/cbc:EndpointID") == "0123456749"
 
 
 def test_document_discount_is_not_counted_twice(be_parties):
