@@ -1,6 +1,6 @@
 # UAE E-Invoicing for ERPNext — End User Guide
 
-This guide is for the accountant or administrator who sets up and uses e-invoicing inside ERPNext. It is written for a company in the **United Arab Emirates**; on a Company in another country the screens are the same and only the labels differ (the provider field is called *Peppol Access Point* in Belgium, the region field is *Governorate* in Oman, the ribbon names that country's tax authority). It assumes a working ERPNext site with the `einvoice_erpgulf` app installed (see the [README](../README.md) for installation) and an account with your chosen Accredited Service Provider (ASP).
+This guide is for the accountant or administrator who sets up and uses e-invoicing inside ERPNext. It is written for a company in the **United Arab Emirates**; on a Company in another country the screens are the same and only the labels differ (the provider field is called *Peppol Access Point* in Belgium, the region field is *Governorate* in Oman, the ribbon names that country's tax authority). It assumes a working ERPNext site with the `zinye_einvoice` app installed (see the [README](../README.md) for installation) and an account with your chosen Accredited Service Provider (ASP).
 
 Terms used throughout: **ASP** is the provider that carries your invoice to the FTA (Flick, Marmin or Suntech today). **TRN** is your 15-digit VAT registration number. **Peppol ID / Participant ID** is your identity on the Peppol network, derived from the TRN (scheme `0235`). **Reporting Status** is what the FTA said about the invoice; **E-Invoice Status** is whether the ASP accepted the submission.
 
@@ -175,7 +175,7 @@ For support, send the invoice name, its *Submit Response* or *Document Status Re
 | Message | Cause | Fix |
 | --- | --- | --- |
 | Select a Provider on E-Invoice Settings {row} before submitting e-invoices | The row used for submission has no provider | E-Invoice Settings → Provider |
-| No adapter is registered for provider '…' | A provider name without an integration was chosen | Choose Flick, Marmin or Suntech, or ask ERPGulf about the provider you need |
+| No adapter is registered for provider '…' | A provider name without an integration was chosen | Choose Flick, Marmin or Suntech, or ask Zinye about the provider you need |
 | E-invoicing is not set up for {company} | A button or job needed the company's settings, but no row is Enabled with Use for Submission | E-Invoice Settings → enable a row, tick Use for Submission |
 | 401 with an empty body on Verify Token | Credentials wrong or with trailing spaces | Re-paste Client ID and secret |
 | Address {0} has no recognised Country / needs a recognised UAE emirate | Party or company address incomplete | Fill Country and Emirate on the Address |

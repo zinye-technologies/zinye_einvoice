@@ -10,9 +10,9 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from einvoice_erpgulf.core.standards.ubl.builder import build_ubl, party_from_company, party_from_customer
-from einvoice_erpgulf.countries.ae.profile import AeProfile
-from einvoice_erpgulf.countries.be.profile import BeProfile
+from zinye_einvoice.core.standards.ubl.builder import build_ubl, party_from_company, party_from_customer
+from zinye_einvoice.countries.ae.profile import AeProfile
+from zinye_einvoice.countries.be.profile import BeProfile
 from tests.fake_frappe import Doc, _dict, store
 
 NS = {

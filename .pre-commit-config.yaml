@@ -8,7 +8,7 @@ repos:
     rev: v5.0.0
     hooks:
       - id: trailing-whitespace
-        files: "uae_erpgulf.*"
+        files: "zinye_einvoice.*"
         exclude: ".*json$|.*txt$|.*csv|.*md|.*svg"
       - id: check-merge-conflict
       - id: check-ast
@@ -38,11 +38,11 @@ repos:
         # Ignore any files that might contain jinja / bundles
         exclude: |
             (?x)^(
-                uae_erpgulf/public/dist/.*|
+                zinye_einvoice/public/dist/.*|
                 .*node_modules.*|
                 .*boilerplate.*|
-                uae_erpgulf/templates/includes/.*|
-                uae_erpgulf/public/js/lib/.*
+                zinye_einvoice/templates/includes/.*|
+                zinye_einvoice/public/js/lib/.*
             )$
 
 
@@ -55,12 +55,12 @@ repos:
         # Ignore any files that might contain jinja / bundles
         exclude: |
             (?x)^(
-                uae_erpgulf/public/dist/.*|
+                zinye_einvoice/public/dist/.*|
                 cypress/.*|
                 .*node_modules.*|
                 .*boilerplate.*|
-                uae_erpgulf/templates/includes/.*|
-                uae_erpgulf/public/js/lib/.*
+                zinye_einvoice/templates/includes/.*|
+                zinye_einvoice/public/js/lib/.*
             )$
 
 ci:

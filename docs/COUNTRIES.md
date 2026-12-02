@@ -1,6 +1,6 @@
-# Country Guide: where einvoice_erpgulf fits, country by country
+# Country Guide: where zinye_einvoice fits, country by country
 
-**Intended for:** ERPGulf developers, partners and implementers deciding whether a country can run on `einvoice_erpgulf`, what its profile needs, and how much work the port is. For the mechanics of writing a profile or an adapter, see the [Developer Guide](DEVELOPER_GUIDE.md); this document is about the countries themselves.
+**Intended for:** Zinye developers, partners and implementers deciding whether a country can run on `zinye_einvoice`, what its profile needs, and how much work the port is. For the mechanics of writing a profile or an adapter, see the [Developer Guide](DEVELOPER_GUIDE.md); this document is about the countries themselves.
 
 **Accuracy note.** Mandate dates, profile names and identifier schemes below are stated as known in mid-2026 and are the kind of facts that move. Before the first customer in a country, confirm every constant in that country's section against the tax authority's current technical specification and the Peppol authority's published profile. Where a value is a working assumption rather than a published fact it is marked **(verify)**.
 
@@ -8,7 +8,7 @@
 
 ## 1. The three ingredients that make a country a fit
 
-`einvoice_erpgulf` is built for one model: the taxpayer chooses a **provider** (an access point, an accredited service provider, a certified platform), the ERP sends the invoice through that provider, and the provider delivers it to the buyer and, where required, to the tax authority. How well a country fits comes down to three ingredients:
+`zinye_einvoice` is built for one model: the taxpayer chooses a **provider** (an access point, an accredited service provider, a certified platform), the ERP sends the invoice through that provider, and the provider delivers it to the buyer and, where required, to the tax authority. How well a country fits comes down to three ingredients:
 
 | Ingredient | What it means | Where it lives in the app |
 | --- | --- | --- |
@@ -214,7 +214,7 @@ Under the EU "VAT in the Digital Age" package, intra-EU B2B e-invoicing on EN 16
 | **Egypt** | ETA e-invoicing | Central platform, signed JSON |
 | **Serbia** | SEF | Central platform, UBL — the one Tier D that is UBL-based; still single endpoint |
 
-These share the UBL-or-XML and signing know-how but not the provider model. They stay separate apps; nothing in `einvoice_erpgulf` prevents a later `standards/clearance` layer, but it is not planned.
+These share the UBL-or-XML and signing know-how but not the provider model. They stay separate apps; nothing in `zinye_einvoice` prevents a later `standards/clearance` layer, but it is not planned.
 
 ---
 

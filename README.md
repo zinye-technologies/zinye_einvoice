@@ -1,6 +1,8 @@
-# E-Invoicing for ERPNext (einvoice_erpgulf)
+# Zinye E-Invoice (zinye_einvoice)
 
-A Frappe / ERPNext open source app for every country where e-invoices go out through a **provider the taxpayer chooses** — a Peppol access point, an accredited service provider, a certified platform. It submits Sales and Purchase Invoices through that provider, tracks their status with the tax authority, stores the returned XML and PDF against the invoice, receives webhooks, and imports incoming supplier invoices.
+Multi-country e-invoicing for ERPNext, built and run by Zinye Technologies for Zinye Cloud.
+
+A Frappe / ERPNext app for every country where e-invoices go out through a **provider the taxpayer chooses** — a Peppol access point, an accredited service provider, a certified platform. It submits Sales and Purchase Invoices through that provider, tracks their status with the tax authority, stores the returned XML and PDF against the invoice, receives webhooks, and imports incoming supplier invoices.
 
 One app, one folder per country, one folder per provider under it. The common code never names a country or a provider: the Company's **Country** selects the country profile (the rulebook: identifier scheme, tax categories, region codes, decimals, customization IDs), the Company's **E-Invoice Provider** selects the adapter. Adding a country is one `profile.py`; adding a provider is one `adapter.py` plus one line in `hooks.py`.
 
@@ -11,9 +13,8 @@ One app, one folder per country, one folder per provider under it. The common co
 | Documents | Sales Invoice (invoice, credit note), Purchase Invoice (self-billed invoice and credit note), incoming supplier invoices |
 | Frappe / ERPNext | Version 15 and 16 · also available on Frappe Cloud |
 | Licence | MIT (see `license.txt`) — 100 % open source |
-| Maintainer | [ERPGulf](https://www.erpgulf.com) · support@erpgulf.com |
-
-Successor of `uae_erpgulf`. Existing sites move over with one command — see [Migrating from uae_erpgulf](#migrating-from-uae_erpgulf).
+| Maintainer | Zinye Technologies · obinna@zinye.com |
+| Origin | Based on [ERPGulf/einvoice_erpgulf](https://github.com/ERPGulf/einvoice_erpgulf) (MIT), © ERPGulf.com. Their copyright notice is kept in `license.txt` and in the file headers. |
 
 ## Documentation
 
@@ -21,7 +22,7 @@ Successor of `uae_erpgulf`. Existing sites move over with one command — see [M
 | --- | --- | --- |
 | [End User Guide](docs/USER_GUIDE.md) | Accountants and admins | Setting up Company, Provider Settings and master data; submitting invoices; statuses and the ribbon; credit notes; purchase invoices; importing incoming invoices; dashboard, reports, logs; error messages |
 | [Testing Guide](docs/TESTING_GUIDE.md) | Implementers and QA | Step-by-step UI test script (written on a UAE company) with expected results for every screen and button; acceptance checklists for a newly added provider (section 9) and a newly added country (section 10); result sheet |
-| [Developer Guide](docs/DEVELOPER_GUIDE.md) | ERPGulf developers and partners | Architecture, the adapter contract, country profiles and standards, how to add a provider, how to add a country, webhooks and status sync, rules and gotchas |
+| [Developer Guide](docs/DEVELOPER_GUIDE.md) | Developers and partners | Architecture, the adapter contract, country profiles and standards, how to add a provider, how to add a country, webhooks and status sync, rules and gotchas |
 | [Country Guide](docs/COUNTRIES.md) | Developers, partners, implementers | Which countries fit the app and how big each port is: full fact sheets for the UAE, Oman and Belgium; candidates on the same model (Singapore, Malaysia, Bahrain) and on Peppol with a profile (Australia/NZ, Japan, Netherlands, Nordics, Germany, France); the clearance-platform countries that stay separate apps; a ten-question checklist that yields a complete country profile |
 
 ## How it works
@@ -55,14 +56,14 @@ The app has no country field of its own. It reads the standard ERPNext field **C
 
 ### Adding a provider (ASP / access point) to an existing country
 
-1. Write `countries/<cc>/providers/<name>/adapter.py` with a class subclassing `einvoice_erpgulf.core.base.BaseAdapter`. The [Developer Guide](docs/DEVELOPER_GUIDE.md) has the skeleton and the method list; copy the newest adapter under `countries/ae/providers/` as a starting point.
+1. Write `countries/<cc>/providers/<name>/adapter.py` with a class subclassing `zinye_einvoice.core.base.BaseAdapter`. The [Developer Guide](docs/DEVELOPER_GUIDE.md) has the skeleton and the method list; copy the newest adapter under `countries/ae/providers/` as a starting point.
 2. Add one line under that country in `einvoice_providers` in `hooks.py`. The key is the provider name exactly as it must appear in the dropdowns:
 
    ```python
    einvoice_providers = {
        "AE": {
            ...
-           "New ASP Name LLC": "einvoice_erpgulf.countries.ae.providers.newasp.adapter.NewAspAdapter",
+           "New ASP Name LLC": "zinye_einvoice.countries.ae.providers.newasp.adapter.NewAspAdapter",
        },
    }
    ```
@@ -91,9 +92,9 @@ The app has no country field of its own. It reads the standard ERPNext field **C
 
 ```bash
 cd frappe-bench
-bench get-app https://github.com/ERPGulf/einvoice_erpgulf.git
-bench --site <site> install-app einvoice_erpgulf
-bench build --app einvoice_erpgulf
+bench get-app https://github.com/zinye-technologies/zinye_einvoice.git
+bench --site <site> install-app zinye_einvoice
+bench build --app zinye_einvoice
 ```
 
 Install adds the shared custom fields. **Country fields** (the Emirate field for the UAE, the Governorate field for Oman, the Buyer Reference for Belgium) are installed for every country that has a Company, so after creating or changing a Company's country run:
@@ -102,27 +103,9 @@ Install adds the shared custom fields. **Country fields** (the Emirate field for
 bench --site <site> migrate
 ```
 
-Updating later: `cd apps/einvoice_erpgulf && git pull`, then `bench --site <site> migrate`, `bench build --app einvoice_erpgulf`, `bench --site <site> clear-cache` and restart the workers.
+Updating later: `cd apps/zinye_einvoice && git pull`, then `bench --site <site> migrate`, `bench build --app zinye_einvoice`, `bench --site <site> clear-cache` and restart the workers.
 
 No Python packages beyond what Frappe already ships (`requests`, `PyJWT`, `lxml`). The site must be reachable from the internet on HTTPS for webhooks, and the scheduler must be enabled.
-
-## Migrating from uae_erpgulf
-
-Once, on each site that has `uae_erpgulf` installed. Data (settings, invoice fields, webhook logs, incoming invoices) is kept; the script renames the UAE-named doctypes and fields in place and hands them to the new app before the old one is uninstalled.
-
-```bash
-cd frappe-bench
-bench get-app https://github.com/ERPGulf/einvoice_erpgulf.git
-bench --site <site> set-maintenance-mode on
-bench --site <site> execute einvoice_erpgulf.migrate_from_uae_erpgulf.run
-bench --site <site> uninstall-app uae_erpgulf --no-backup --force
-bench --site <site> install-app einvoice_erpgulf
-bench build --app einvoice_erpgulf
-bench --site <site> set-maintenance-mode off
-sudo supervisorctl restart <bench-group>:*
-```
-
-Take a backup first and try it on a copy of the site. On Frappe Cloud the same steps run from the bench console. What is renamed: `UAE Incoming Invoices → E-Invoice Incoming Invoice`, `UAE E-Invoice Webhook Logs → E-Invoice Webhook Log`, `UAE E-invoicing success log → E-Invoice Success Log`, `E-Invoice Provider Settings → E-Invoice Settings`; the Company fields *UAE E-invoice Enabled*, *Accredited Service Providers* and *Allow credit-note without original invoice* are moved onto E-Invoice Settings (*Use for Submission*, *Provider*, *Allow Credit Note without Original Invoice*) by install-app; fields `custom_uae_einvoice_status → custom_einvoice_status`, `custom_uae_einvoice_status_notification → custom_einvoice_status_notification`, `custom_return_against_for_uae_einvoice → custom_return_against_for_einvoice`, `custom_submit_to_fta → custom_submit_to_authority`. Reports, print formats or scripts of your own that mention the old names need the same find-and-replace.
 
 ## Quick start (five minutes to a first submission)
 
@@ -135,7 +118,7 @@ Take a backup first and try it on a copy of the site. On Frappe Cloud the same s
 ## Folder structure
 
 ```
-einvoice_erpgulf/einvoice_erpgulf/
+zinye_einvoice/zinye_einvoice/
 ├── hooks.py                       # einvoice_countries, einvoice_providers, doc_events, scheduler
 ├── core/                          # country-neutral, provider-neutral
 │   ├── base.py                    # BaseAdapter: the provider contract (+ build_ubl)
@@ -155,8 +138,7 @@ einvoice_erpgulf/einvoice_erpgulf/
 │   └── be/  profile.py  fixtures/  providers/acube
 ├── e_invoice/                     # the Frappe module: doctypes, dashboard page, reports, workspace
 ├── fixtures/custom_field.json     # shared custom fields
-├── public/js/                     # form scripts: buttons, ribbon, tooltips, bulk submit
-└── migrate_from_uae_erpgulf.py    # one-off site migration
+└── public/js/                     # form scripts: buttons, ribbon, tooltips, bulk submit
 ```
 
 ## Scheduled jobs
@@ -170,18 +152,18 @@ Both need the scheduler enabled on the site (`bench --site <site> scheduler enab
 
 ## Webhooks
 
-Each provider has its own listener inside its adapter file, registered as a guest-accessible endpoint, for example `/api/method/einvoice_erpgulf.countries.ae.providers.suntech.adapter.suntech_webhook_listener`. The Provider Settings form shows the URL to give the provider. Every delivery is logged in **E-Invoice Webhook Log**; missed webhooks are covered by the 5-minute scheduler. Never ask a provider to send `Authorization: Bearer` to a webhook — Frappe intercepts it; use a custom header.A-Cube UAE does this: it sends a shared token in the `X-Acube-Token` header, which the listener checks. A-Cube Belgium signs deliveries with an HTTP Signature, which is not verified yet; until it is, its listener only updates invoices that already carry the document ID and re-reads incoming documents from the A-Cube API.
+Each provider has its own listener inside its adapter file, registered as a guest-accessible endpoint, for example `/api/method/zinye_einvoice.countries.ae.providers.suntech.adapter.suntech_webhook_listener`. The Provider Settings form shows the URL to give the provider. Every delivery is logged in **E-Invoice Webhook Log**; missed webhooks are covered by the 5-minute scheduler. Never ask a provider to send `Authorization: Bearer` to a webhook — Frappe intercepts it; use a custom header.A-Cube UAE does this: it sends a shared token in the `X-Acube-Token` header, which the listener checks. A-Cube Belgium signs deliveries with an HTTP Signature, which is not verified yet; until it is, its listener only updates invoices that already carry the document ID and re-reads incoming documents from the A-Cube API.
 
 ## Development
 
 ```bash
-cd apps/einvoice_erpgulf
+cd apps/zinye_einvoice
 pre-commit install          # ruff + ruff-format + prettier, as configured in .pre-commit-config.yaml
 pre-commit run --all-files
 ```
 
-Adding a provider is one new folder under `countries/<cc>/providers/` plus one line in `hooks.py`; adding a country is one `profile.py` plus one line. The [Developer Guide](docs/DEVELOPER_GUIDE.md) walks through both with a skeleton, and the [Testing Guide](docs/TESTING_GUIDE.md) section 9 is the acceptance checklist. Open a pull request on [GitHub](https://github.com/ERPGulf/einvoice_erpgulf); we review and merge adapters that pass that checklist on the provider's sandbox. Security reports to support@erpgulf.com, please not as public issues.
+Adding a provider is one new folder under `countries/<cc>/providers/` plus one line in `hooks.py`; adding a country is one `profile.py` plus one line. The [Developer Guide](docs/DEVELOPER_GUIDE.md) walks through both with a skeleton, and the [Testing Guide](docs/TESTING_GUIDE.md) section 9 is the acceptance checklist. Open a pull request on [GitHub](https://github.com/zinye-technologies/zinye_einvoice). Adapters are merged once they pass that checklist on the provider's sandbox. Security reports to obinna@zinye.com, please not as public issues.
 
-## Other ERPGulf e-invoicing apps
+## Upstream
 
-Clearance-model countries with a single government endpoint and no provider to choose are separate apps: [ZATCA (Saudi Arabia)](https://github.com/ERPGulf/zatca_erpgulf) · Malaysia (MyInvois) · more at [www.erpgulf.com](https://www.erpgulf.com)
+This app started from ERPGulf's MIT-licensed [einvoice_erpgulf](https://github.com/ERPGulf/einvoice_erpgulf) and was renamed to `zinye_einvoice`. The original is kept as the `upstream` git remote. Because of the rename, upstream changes are brought over one at a time (cherry-pick, then fix the module paths) rather than merged wholesale. Clearance-model countries (Saudi ZATCA, Malaysia MyInvois direct) are covered by ERPGulf's separate apps, not by this one.

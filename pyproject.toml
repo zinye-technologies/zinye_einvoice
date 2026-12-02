@@ -1,9 +1,10 @@
 [project]
-name = "einvoice_erpgulf"
+name = "zinye_einvoice"
 authors = [
-    { name = "erpgulf.com", email = "support@erpgulf.com"}
+    { name = "Zinye Technologies", email = "obinna@zinye.com" },
+    { name = "erpgulf.com (original authors)", email = "support@erpgulf.com" }
 ]
-description = "Peppol / provider-based e-invoicing for ERPNext by ERPGulf.com"
+description = "Multi-country Peppol / provider-based e-invoicing for ERPNext on Zinye Cloud"
 requires-python = ">=3.10"
 readme = "README.md"
 dynamic = ["version"]

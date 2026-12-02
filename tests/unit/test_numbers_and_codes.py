@@ -1,4 +1,4 @@
-from einvoice_erpgulf.core import codes, numbers
+from zinye_einvoice.core import codes, numbers
 
 
 def test_money_rounds_half_up_to_currency_decimals():
