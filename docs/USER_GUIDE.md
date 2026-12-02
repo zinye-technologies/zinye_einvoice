@@ -20,7 +20,7 @@ All e-invoicing configuration lives in **E-Invoice Settings** (next section); th
 
 ### 1.2 E-Invoice Settings
 
-**E-Invoice Settings → New**. One row per company, provider and environment (Sandbox / Production). The row with **Use for Submission** ticked is the one invoices are sent through; untick it on every row to switch e-invoicing off for the company.
+**E-Invoice Settings → New**. One row per company and provider holds both your sandbox and your production keys. **Environment** picks which set is used: *Sandbox* and *Pre-Production* use the *Sandbox / Pre-Production* section and never reach the production address; *Production* uses the *Production* section. Test on Sandbox, then enter the production keys and switch Environment to Production on the same row. The row with **Use for Submission** ticked is the one invoices are sent through; untick it on every row to switch e-invoicing off for the company.
 
 | Field | Notes |
 | --- | --- |
@@ -31,7 +31,7 @@ All e-invoicing configuration lives in **E-Invoice Settings** (next section); th
 | Auth Type | As your ASP's onboarding notes say (`oauth2` for the three current ASPs). |
 | Client ID / Client Secret | From the ASP's portal. Copy without trailing spaces; a trailing space produces a 401 with an empty body. |
 | Participant ID | Your Peppol ID as registered with the ASP (`0235:` + 10-digit TIN, or the TIN alone). |
-| Base URL | The ASP's sandbox or production API root. *Base URL Override* is only for support cases. |
+| Production Base URL / Sandbox Base URL | The ASP's production and sandbox API roots, filled in for you where the provider publishes them. A row refuses to save with a production address in the sandbox field, or a sandbox address on Production. The *Override* fields are only for support cases. |
 | Webhook Secret | Marmin and Suntech: the secret used to verify incoming webhooks. |
 
 Save, then use the **E-Invoicing** button group:

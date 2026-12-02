@@ -39,8 +39,14 @@ class BaseAdapter:
         """settings: the active E-Invoice Settings doc for one
         company. profile: the company's country profile (core/standards);
         resolved from the company when not passed. Every adapter method
-        reads whatever it needs off these two."""
-        self.settings = settings
+        reads whatever it needs off these two.
+
+        The adapter sees the connection fields of the row's current
+        Environment (Sandbox keys on Sandbox, production keys on
+        Production): see core/environments.py."""
+        from zinye_einvoice.core.environments import settings_for_environment
+
+        self.settings = settings_for_environment(settings, type(self))
         if profile is None:
             from zinye_einvoice.core.registry import get_profile
 
@@ -83,6 +89,8 @@ class BaseAdapter:
     #     return self.settings.base_url_override or self.settings.base_url
 
     def get_base_url(self):
+        # self.settings follows the Environment, so these are the sandbox
+        # fields on Sandbox / Pre-Production
         url = self.settings.base_url_override or self.settings.base_url
         return (url or "").rstrip("/")
 

@@ -58,8 +58,11 @@ def get_settings_for_action(company=None, provider_settings=None):
 
 
 def get_base_url(settings):
-	"""Base URL Override wins only if someone deliberately set it"""
-	return settings.base_url_override or settings.base_url
+	"""Base URL in use for the row's Environment; an override wins only if
+	someone deliberately set it."""
+	from zinye_einvoice.core.environments import effective_base_url
+
+	return effective_base_url(settings)
 
 
 def _redact(value):

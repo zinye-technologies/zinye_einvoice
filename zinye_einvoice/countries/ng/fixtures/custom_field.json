@@ -53,11 +53,11 @@
   "name": "E-Invoice Settings-custom_nrs_public_key",
   "dt": "E-Invoice Settings",
   "fieldname": "custom_nrs_public_key",
-  "label": "NRS Public Key",
+  "label": "NRS Public Key (Production)",
   "fieldtype": "Small Text",
   "insert_after": "custom_nrs_column",
   "translatable": 0,
-  "description": "public_key from crypto_keys.txt (NRS portal > Manage Cryptographic Keys). Pasting the whole file here also works: the certificate moves to NRS Certificate on save."
+  "description": "public_key from the production crypto_keys.txt (NRS portal > Manage Cryptographic Keys). Pasting the whole file here also works: the certificate moves to NRS Certificate on save."
  },
  {
   "doctype": "Custom Field",
@@ -65,12 +65,37 @@
   "name": "E-Invoice Settings-custom_nrs_certificate",
   "dt": "E-Invoice Settings",
   "fieldname": "custom_nrs_certificate",
-  "label": "NRS Certificate",
+  "label": "NRS Certificate (Production)",
   "fieldtype": "Password",
   "insert_after": "custom_nrs_public_key",
   "translatable": 0,
   "length": 1000,
-  "description": "From the dashboard's crypto keys file. Goes into the encrypted QR code."
+  "description": "certificate from the production crypto_keys.txt. Goes into the encrypted QR code."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
+  "name": "E-Invoice Settings-custom_sandbox_nrs_public_key",
+  "dt": "E-Invoice Settings",
+  "fieldname": "custom_sandbox_nrs_public_key",
+  "label": "NRS Public Key (Sandbox)",
+  "fieldtype": "Small Text",
+  "insert_after": "custom_nrs_certificate",
+  "translatable": 0,
+  "description": "public_key from the sandbox crypto_keys.txt, used when Environment is Sandbox or Pre-Production. Pasting the whole file here also works."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
+  "name": "E-Invoice Settings-custom_sandbox_nrs_certificate",
+  "dt": "E-Invoice Settings",
+  "fieldname": "custom_sandbox_nrs_certificate",
+  "label": "NRS Certificate (Sandbox)",
+  "fieldtype": "Password",
+  "insert_after": "custom_sandbox_nrs_public_key",
+  "translatable": 0,
+  "length": 1000,
+  "description": "certificate from the sandbox crypto_keys.txt."
  },
  {
   "doctype": "Custom Field",

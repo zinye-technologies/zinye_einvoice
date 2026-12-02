@@ -406,6 +406,7 @@ def api(ng, rsa_keys, monkeypatch):
 	settings = FakeSettings(
 		name="NG-MBS",
 		doctype="E-Invoice Settings",
+		custom_environment="Production",
 		base_url="https://mbs.test/",
 		api_key="key",
 		api_secret="secret",
@@ -582,6 +583,9 @@ def test_nrs_provider_fills_auth_type_and_sandbox_url(monkeypatch):
 	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Sandbox") == {
 		"auth_type": "api_key",
 		"base_url": "https://sandbox.einvoice.nrs.gov.ng",
+		"production_base_url": None,
+		"sandbox_base_url": "https://sandbox.einvoice.nrs.gov.ng",
+		"requires_ip_whitelist": True,
 		"uses_webhooks": False,
 	}
 	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Production")["base_url"] is None

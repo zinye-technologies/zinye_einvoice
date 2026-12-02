@@ -206,6 +206,10 @@ def move_company_einvoice_settings():
 def after_migrate():
 	sync_country_fields()
 	sync_provider_options()
+	# after the country fields, so a Nigerian row's crypto keys move too
+	from zinye_einvoice.core.environments import split_existing_rows
+
+	split_existing_rows()
 
 
 def after_install():
