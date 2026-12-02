@@ -138,7 +138,7 @@ class ACubeAdapter(BaseAdapter):
 		extra = kwargs.pop("headers", None)
 		r = requests.request(method, url, headers=self.get_auth_headers(extra), timeout=TIMEOUT, **kwargs)
 		if r.status_code == 401:  # token expired early: log in once more
-			frappe.cache().delete_value(self._cache_key())
+			self.clear_cached_token()
 			r = requests.request(method, url, headers=self.get_auth_headers(extra), timeout=TIMEOUT, **kwargs)
 		return r
 

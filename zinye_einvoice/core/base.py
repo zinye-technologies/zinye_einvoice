@@ -8,6 +8,20 @@ from frappe import _
 DEFAULT_TOKEN_TTL_SEC = 55 * 60
 
 
+def token_cache_key(settings_name):
+    return f"einvoice_token:{settings_name}"
+
+
+def token_expiry_cache_key(settings_name):
+    return f"einvoice_token_expiry:{settings_name}"
+
+
+def clear_cached_token(settings_name):
+    """Forget the cached token of one E-Invoice Settings row."""
+    frappe.cache().delete_value(token_cache_key(settings_name))
+    frappe.cache().delete_value(token_expiry_cache_key(settings_name))
+
+
 class BaseAdapter:
    
     AUTO_FETCH_DOCUMENTS_ON_SUBMIT = True
@@ -64,29 +78,27 @@ class BaseAdapter:
         return (url or "").rstrip("/")
 
     def _cache_key(self):
-        return f"einvoice_token:{self.settings.name}"
+        return token_cache_key(self.settings.name)
 
     def _token_expiry_cache_key(self):
-        return f"einvoice_token_expiry:{self.settings.name}"
+        return token_expiry_cache_key(self.settings.name)
 
     def get_cached_token(self):
         return frappe.cache().get_value(self._cache_key())
 
     def set_cached_token(self, token, expires_in_sec=DEFAULT_TOKEN_TTL_SEC):
-        """Cache the token in Redis and save it on the settings row."""
+        """Cache the token in Redis only. Frappe prefixes cache keys with the
+        site, so tenants never share a token, and nothing is written to the
+        database where report or export users could read it."""
         frappe.cache().set_value(self._cache_key(), token, expires_in_sec=expires_in_sec)
         expiry = frappe.utils.now_datetime() + timedelta(seconds=expires_in_sec)
         frappe.cache().set_value(
             self._token_expiry_cache_key(), expiry.isoformat(), expires_in_sec=expires_in_sec
         )
-        try:
-            frappe.db.set_value(
-                self.settings.doctype, self.settings.name,
-                "last_access_token", token,
-                update_modified=False,
-            )
-        except Exception:
-            frappe.log_error(frappe.get_traceback(), "E-Invoice Save Token Error")
+
+    def clear_cached_token(self):
+        """Forget the token, e.g. after a 401 or a credentials change."""
+        clear_cached_token(self.settings.name)
 
     def get_token_expiry(self):
         """Best-effort expiry of whatever token is currently cached, for

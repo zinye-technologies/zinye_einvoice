@@ -21,6 +21,13 @@ class EInvoiceSettings(Document):
 		self.set_webhook_url()
 		self.check_certificate_private()
 
+	def on_update(self):
+		"""Credentials or URL may have changed: drop this row's cached token
+		so the next call fetches one with the new settings."""
+		from zinye_einvoice.core.base import clear_cached_token
+
+		clear_cached_token(self.name)
+
 	def enforce_single_submission_row(self):
 		"""Exactly one row per company is used to send invoices. Ticking Use for
 		Submission here unticks it on the company's other rows."""
@@ -132,3 +139,4 @@ class EInvoiceSettings(Document):
 		except Exception:
 			url = None
 		self.webhook_url = url or ""
+
