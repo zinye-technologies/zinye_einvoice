@@ -47,6 +47,10 @@ def _add(parent, prefix, tag, text=None, **attrs):
 	return el
 
 
+# VAT categories that carry an exemption reason in their VAT breakdown
+EXEMPTION_CATEGORIES = ("E", "AE", "O", "G", "K")
+
+
 # ---------------------------------------------------------------- party helpers
 def party_from_company(company_name, profile, address_name=None, endpoint_id=None):
 	"""PartyInfo for our own company (seller on a sales invoice)."""
@@ -163,6 +167,18 @@ def _line_tax(doc, item, profile):
 	return category, rate
 
 
+def _exemption_reason(doc, item):
+	"""VAT exemption reason for a line: its Item Tax Template's, else the
+	invoice's. Each exempt-type category needs its own reason (BR-E-10,
+	BR-AE-10, ...), so one invoice-wide value is only the fallback."""
+	reason = None
+	if item.get("item_tax_template"):
+		reason = frappe.db.get_value(
+			"Item Tax Template", item.item_tax_template, "custom_vat_exemption_reason_code"
+		)
+	return reason or doc.get("custom_vat_exemption_reason_code")
+
+
 # ---------------------------------------------------------------- payment helpers
 def _company_iban(company):
 	"""IBAN of the company's (default) company bank account, for BR-61."""
@@ -262,10 +278,13 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 		return profile.dec(m(value))
 
 	buckets = OrderedDict()  # (category, rate) -> taxable amount (signed)
+	reasons = {}  # category -> exemption reason (first line that has one)
 	line_total = profile.dec(0)
 	lines = []
 	for idx, item in enumerate(doc.items, start=1):
 		category, rate = _line_tax(doc, item, profile)
+		if category in EXEMPTION_CATEGORIES and not reasons.get(category):
+			reasons[category] = _exemption_reason(doc, item)
 		net = rounded(item.net_amount if item.get("net_amount") is not None else item.amount)
 		line_total += net
 		buckets[(category, rate)] = buckets.get((category, rate), profile.dec(0)) + net
@@ -286,8 +305,8 @@ def build_ubl(doc, profile, supplier, customer, self_billing=False, note=None):
 		tc = _add(st, "cac", "TaxCategory")
 		_add(tc, "cbc", "ID", category)
 		_add(tc, "cbc", "Percent", profile.num(rate))
-		reason = doc.get("custom_vat_exemption_reason_code")
-		if category in ("E", "AE", "O", "G", "K") and reason:
+		reason = reasons.get(category)
+		if reason:
 			code, text = profile.split_code(reason)
 			_add(tc, "cbc", "TaxExemptionReasonCode", code)
 			_add(tc, "cbc", "TaxExemptionReason", text)
