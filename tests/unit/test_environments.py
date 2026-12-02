@@ -223,6 +223,7 @@ def passwords(monkeypatch):
 	module.set_encrypted_password = lambda dt, name, pwd, field: vault.__setitem__((name, field), pwd)
 	monkeypatch.setitem(sys.modules, "frappe.utils.password", module)
 	monkeypatch.setattr(frappe, "get_meta", lambda doctype: _Meta())
+	monkeypatch.setattr(frappe.db, "has_column", lambda doctype, column: True, raising=False)
 	from zinye_einvoice.core import registry
 
 	monkeypatch.setattr(registry, "adapter_class_for", lambda company, provider: NrsMbsAdapter)
@@ -263,3 +264,9 @@ def test_a_sandbox_value_already_there_is_kept(passwords):
 	          base_url="https://old.example", sandbox_base_url="https://kept.example")
 	env.split_existing_rows()
 	assert store.docs[("E-Invoice Settings", "R")].sandbox_base_url == "https://kept.example"
+
+
+def test_a_fresh_install_without_the_environment_column_is_skipped(passwords, monkeypatch):
+	monkeypatch.setattr(frappe.db, "has_column", lambda doctype, column: column != "custom_environment")
+	store.add("E-Invoice Settings", "R", custom_environment="Sandbox", environments_split=0)
+	assert env.split_existing_rows() == []

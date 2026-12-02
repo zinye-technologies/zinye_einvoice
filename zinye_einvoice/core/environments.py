@@ -213,9 +213,10 @@ def split_existing_rows():
 	from frappe.utils.password import get_decrypted_password, set_encrypted_password
 
 	doctype = "E-Invoice Settings"
-	meta = frappe.get_meta(doctype)
-	if not meta.has_field("environments_split"):
+	# on a fresh install after_install runs before the fixtures add Environment
+	if not all(frappe.db.has_column(doctype, c) for c in ("environments_split", "custom_environment")):
 		return []
+	meta = frappe.get_meta(doctype)
 
 	done = []
 	for row in frappe.get_all(doctype, filters={"environments_split": 0}, fields=["name", "company", "provider", "custom_environment"]):
