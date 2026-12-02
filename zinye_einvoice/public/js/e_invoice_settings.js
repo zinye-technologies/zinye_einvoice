@@ -14,6 +14,7 @@ frappe.ui.form.on("E-Invoice Settings", {
 
     refresh: function (frm) {
         set_provider_label(frm);
+        apply_provider_defaults(frm);
         if (frm.is_new()) {
             return;
         }
@@ -154,6 +155,9 @@ function apply_provider_defaults(frm) {
         .then((defaults) => {
             if (!defaults) {
                 return;
+            }
+            if (defaults.uses_webhooks !== undefined) {
+                frm.toggle_display("webhook_tab", !!defaults.uses_webhooks);
             }
             if (defaults.auth_type && frm.doc.auth_type !== defaults.auth_type) {
                 frm.set_value("auth_type", defaults.auth_type);

@@ -171,9 +171,13 @@ def get_provider_defaults(company: str, provider: str, environment: str | None =
 		adapter_class = None
 	if not adapter_class:
 		return {}
+	from zinye_einvoice.core.base import BaseAdapter
+
 	return {
 		"auth_type": adapter_class.AUTH_TYPE,
 		"base_url": (adapter_class.BASE_URLS or {}).get(environment or ""),
+		# NRS clears synchronously and has no webhooks: the form hides the tab.
+		"uses_webhooks": adapter_class.register_webhook is not BaseAdapter.register_webhook,
 	}
 
 
