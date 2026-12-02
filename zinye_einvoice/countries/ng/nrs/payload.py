@@ -10,10 +10,12 @@ is computed per (category, rate) bucket from the rounded figures; totals are
 sums of rounded figures. Amounts are in the invoice currency; the tax
 currency is always NGN. Credit notes carry positive amounts, like UBL.
 
-Field names follow the NRS API v1.1 invoice schema as quoted by secondary
-sources (verify against the NRS docs). Empty optional fields are left out.
+Field names follow the NRS API v1.1 invoice schema
+(einvoice.nrs.gov.ng/docs, System Integrators > Invoice Schema). Empty
+optional fields are left out; so is the buyer party on a B2C receipt.
 """
 
+import re
 from collections import OrderedDict
 
 import frappe
@@ -45,7 +47,16 @@ def phone(value):
 		return "+" + digits
 	if digits.startswith("0") and len(digits) == 11:
 		return "+234" + digits[1:]
-	return digits
+	return None  # NRS needs the country code ("must start with +"); the field is optional
+
+
+LGA_CODE = re.compile(r"^NG-[A-Z]{2}-[A-Z0-9]+$")
+
+
+def lga_code(value):
+	"""The LGA as NRS codes it (NG-AB-ANO, resources/lgas), or None for free text."""
+	value = (value or "").strip().upper()
+	return value if LGA_CODE.match(value) else None
 
 
 def time_of_day(value):
@@ -76,7 +87,7 @@ def postal_address(address, profile):
 		),
 		"city_name": address.get("city"),
 		"postal_zone": address.get("pincode"),
-		"lga": address.get(profile.lga_field) if domestic else None,
+		"lga": lga_code(address.get(profile.lga_field)) if domestic else None,
 		"state": profile.state_code(subdivision) if domestic else subdivision,
 		"country": country,
 	}
@@ -98,13 +109,18 @@ def supplier_party(doc, profile):
 
 
 def customer_party(doc, profile):
-	"""The buyer, with the invoice's customer address."""
+	"""The buyer, with the invoice's customer address. None on a B2C receipt
+	for a buyer without a TIN (NRS: the buyer's tin and email are mandatory
+	whenever the party is sent)."""
 	customer = frappe.get_doc("Customer", doc.customer)
 	address_name = doc.get("customer_address")
 	address = frappe.get_doc("Address", address_name) if address_name else None
+	tin = profile.buyer_tin(customer.get("tax_id"), customer.get("custom_rc_number"))
+	if not tin and profile.invoice_kind(doc) == "B2C":
+		return None
 	return {
 		"party_name": customer.get("customer_name") or doc.customer,
-		"tin": profile.buyer_tin(customer.get("tax_id"), customer.get("custom_rc_number")),
+		"tin": tin,
 		"email": customer.get("email_id") or (address.get("email_id") if address else None),
 		"telephone": phone(customer.get("mobile_no") or (address.get("phone") if address else None)),
 		"postal_address": postal_address(address, profile),
@@ -167,10 +183,15 @@ def build_invoice(doc, profile, irn, business_id, supplier=None, customer=None):
 		line_total += net
 		buckets[(category, rate)] = buckets.get((category, rate), dec(0)) + net
 		description = frappe.utils.strip_html(item.get("description") or "")[:1000] or None
+		line_kind, code = profile.line_classification(item) or ("hsn", None)
+		category_text = item.get("item_group")
 		lines.append(
 			{
-				"hsn_code": profile.item_code_for_line(item),
-				"product_category": item.get("item_group"),
+				# goods: HSN code + product category; services: ISIC code + service category
+				"hsn_code": code if line_kind == "hsn" else None,
+				"product_category": category_text if line_kind == "hsn" else None,
+				"isic_code": code if line_kind == "isic" else None,
+				"service_category": category_text if line_kind == "isic" else None,
 				"invoiced_quantity": float(profile.qty(abs(float(item.qty or 0)))),
 				"line_extension_amount": amount(net),
 				"item": {
@@ -181,7 +202,7 @@ def build_invoice(doc, profile, irn, business_id, supplier=None, customer=None):
 				"price": {
 					"price_amount": amount(item.get("net_rate") or item.get("rate") or 0),
 					"base_quantity": 1,
-					"price_unit": f"{currency} per 1",
+					"price_unit": profile.uom_to_unece(item.get("uom")),  # resources/invoice-quantity-codes
 				},
 			}
 		)
@@ -221,6 +242,7 @@ def build_invoice(doc, profile, irn, business_id, supplier=None, customer=None):
 		"issue_date": date_only(doc.posting_date),
 		"issue_time": time_of_day(doc.get("posting_time")),
 		"due_date": None if doc.get("is_return") else date_only(doc.get("due_date")),
+		"tax_point_date": date_only(doc.posting_date),
 		"invoice_type_code": invoice_type_code(doc, profile),
 		"payment_status": payment_status(doc),
 		"note": doc.get("custom_invoice_note"),

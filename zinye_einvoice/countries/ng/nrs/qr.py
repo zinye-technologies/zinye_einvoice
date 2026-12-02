@@ -3,8 +3,9 @@
 NRS gives every taxpayer (on the MBS or integrator dashboard) a public key and
 a certificate. The QR holds ``{"irn": "<IRN>.<unix time>", "certificate":
 "<certificate>"}`` encrypted with that RSA public key (PKCS#1 v1.5) and
-base64-encoded; NRS's verifier decrypts it with the private key. (verify the
-exact JSON shape against the NRS QR documentation.)
+base64-encoded; NRS's verifier decrypts it with the private key. This is the
+procedure on the NRS docs' "QR Code" page (openssl pkeyutl -encrypt, whose
+default RSA padding is PKCS#1 v1.5).
 
 The public key comes as PEM, or as base64 of the PEM (the form the dashboard's
 key file uses); both are accepted.

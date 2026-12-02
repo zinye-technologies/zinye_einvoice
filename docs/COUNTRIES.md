@@ -87,21 +87,21 @@ Porting guidance: an access-point adapter posts `self.build_ubl(doc)` (bytes) to
 | | |
 | --- | --- |
 | Authority | Nigeria Revenue Service (NRS, formerly FIRS) |
-| Model | **Pre-clearance** for B2B and B2G on the NRS Merchant Buyer Solution (MBS): an invoice counts only once NRS has signed it. B2C is reported (not yet built). One central platform, but taxpayers reach it through accredited System Integrators (SI) and Access Point Providers (APP), or directly with their own MBS keys **(verify that direct access is allowed in production)** — so it fits the provider model |
+| Model | **Pre-clearance** for B2B and B2G on the NRS Merchant Buyer Solution (MBS): an invoice counts only once NRS has signed it. B2C is reported (not yet built). One central platform, reached through accredited System Integrators (SI) and Access Point Providers (APP), or directly with the taxpayer's own MBS API keys (NRS announces direct reporting for self-integrating taxpayers) — so it fits the provider model |
 | Standard | NRS invoice JSON on the UBL 2.1 data model (not Peppol BIS) |
 | Providers | `NRS MBS (direct)`: NRS is itself one of the access points, so it is the first adapter. Other accredited SIs / APPs that take the NRS JSON become small subclasses of `NrsApiAdapter` in `countries/ng/nrs/client.py` |
-| Identifier | Supplier TIN (Company > Tax ID); buyer TIN, or `RC-` + CAC number (Customer > CAC RC Number) when it has none |
+| Identifier | Supplier Tax ID (Company > Tax ID); buyer Tax ID, or `RC-` + CAC number (Customer > CAC RC Number) when it has none. Both parties need an email; a B2C buyer without a Tax ID is left out |
 | IRN | `{invoice number}-{8-char NRS service ID}-{YYYYMMDD}`, built and stored on the invoice before sending, so retries reuse it; NRS rejects a duplicate IRN |
 | QR | `{"irn": "<IRN>.<unix time>", "certificate": ...}` encrypted with the taxpayer's NRS RSA public key, base64; stored on the invoice, printed with `{{ nrs_qr_image(doc) }}` |
-| Tax | VAT 7.5 %; categories S, Z, E, O mapped to NRS ids in `countries/ng/nrs/codes.py` **(verify the ids)** |
-| Regions | State (Address > State, ISO 3166-2:NG) and LGA (Address > LGA) on Nigerian addresses; the state is required |
-| Lines | Every line needs an HSN code (goods, HS Code field) or ISIC code (services, SAC code field) |
+| Tax | VAT 7.5 %; categories S, Z, E mapped to NRS `STANDARD_VAT`, `ZERO_VAT`, `EXEMPTED` (`countries/ng/nrs/codes.py`); NRS has no out-of-scope category |
+| Regions | State (Address > State, sent as `NG-LA`) required on Nigerian addresses; LGA (Address > LGA) sent when it holds the NRS code, e.g. `NG-LA-IKJ` |
+| Lines | Goods: `hsn_code` + `product_category` (HS Code field); services: `isic_code` + `service_category` (SAC code field). Units are UN/ECE codes (`resources/invoice-quantity-codes`) |
 | Currency | NGN, 2 decimals; tax currency always NGN |
-| Documents | 380 invoice, 381 credit note, 383 debit note; notes reference the original IRN |
+| Documents | NRS's own codes, not UNCL1001: **381** invoice, **380** credit note, **384** debit note; notes reference the original IRN |
 | Status flow | Sent through validate then sign; signed = `reported` (cleared). Purchase invoices are not sent (`sent_doctypes`) |
 | In the app | `countries/ng/` (NgProfile, `nrs/` payload, IRN, QR and API client, the NRS MBS adapter, fixtures) |
 
-Still to build: buyer transmit / acknowledge and payment-status updates, webhooks, incoming invoices from NRS, B2C reporting, and a Nigerian print format. Every constant marked **(verify)** in `countries/ng/nrs/codes.py` must be checked against the NRS API docs with a sandbox account before the first customer.
+Still to build: buyer transmit / acknowledge and payment-status updates, webhooks, incoming invoices from NRS, B2C reporting, and a Nigerian print format. Checked against the NRS API docs v1.1 (einvoice.nrs.gov.ng/docs, public) on 2 Dec 2026; still to be run against an MBS sandbox account before the first customer.
 
 ---
 

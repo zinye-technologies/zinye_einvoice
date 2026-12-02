@@ -151,6 +151,6 @@
   "fieldtype": "Data",
   "insert_after": "state",
   "translatable": 0,
-  "description": "Local Government Area (Nigeria). NRS needs it on Nigerian addresses."
+  "description": "Local Government Area as its NRS code, e.g. NG-LA-IKJ (NRS resources/lgas). Sent to NRS only in that form."
  }
 ]

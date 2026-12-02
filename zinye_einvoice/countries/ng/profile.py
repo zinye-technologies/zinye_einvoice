@@ -8,16 +8,19 @@ countries/ng/providers/, all sharing countries/ng/nrs/.
 
 Identifiers: the supplier's TIN (Company > Tax ID); the buyer's TIN, or its
 CAC registration number (Customer > CAC RC Number, sent as "RC-<number>")
-when it has no TIN. Every line needs an HSN code (goods, Item > HS Code) or
-an ISIC code (services, Item > SAC code field). Addresses carry the State
-(Address > State) and the LGA (Address > LGA).
+when it has no TIN. Both parties need an email address. Every line needs an
+HSN code (goods, Item > HS Code, sent as hsn_code) or an ISIC code (services,
+Item > SAC code field, sent as isic_code). Addresses carry the State
+(Address > State, sent as NG-LA) and, when it is an NRS LGA code such as
+NG-LA-IKJ, the LGA (Address > LGA).
 
-VAT is 7.5 %. Categories used: S (standard), Z (zero-rated), E (exempt),
-O (not subject to VAT); countries/ng/nrs/codes.py maps them to NRS ids.
+VAT is 7.5 %. Categories used: S (standard), Z (zero-rated), E (exempt);
+countries/ng/nrs/codes.py maps them to NRS ids. NRS has no out-of-scope
+category.
 
-STATUS: built from secondary sources; the constants marked (verify) in
-nrs/codes.py and the state/LGA format must be checked against the NRS API
-docs with a sandbox account before the first customer goes live.
+Checked against the NRS API docs v1.1 (einvoice.nrs.gov.ng/docs) on 2 Dec
+2026; still to be run against an MBS sandbox account before the first
+customer goes live.
 """
 
 from zinye_einvoice.core.standards import BaseProfile
@@ -93,10 +96,6 @@ TAX_CATEGORY_LABELS = {
 	"exempt from tax": "E",
 	"exempt": "E",
 	"e": "E",
-	"o - not subject to vat": "O",
-	"not subject to vat": "O",
-	"out of scope": "O",
-	"o": "O",
 }
 
 
@@ -133,7 +132,7 @@ class NgProfile(BaseProfile):
 		return [n.title() for n in STATE_CODES]
 
 	def state_code(self, subdivision):
-		"""'LA' -> 'NG-LA' (the form sent to NRS; verify)."""
+		"""'LA' -> 'NG-LA' (the form in the NRS schema examples)."""
 		if not subdivision:
 			return None
 		return subdivision if subdivision.startswith("NG-") else f"NG-{subdivision}"
@@ -162,19 +161,41 @@ class NgProfile(BaseProfile):
 		rc = rc[2:].lstrip(" -") if rc.startswith("RC") else rc
 		return f"RC-{rc}"
 
-	def item_code_for_line(self, item):
-		"""HSN code (goods) or ISIC code (services) for an invoice line; the
-		line's own fields first, then the Item's."""
+	def line_classification(self, item):
+		"""("hsn", code) for goods or ("isic", code) for services, from the
+		line's own fields first, then the Item's; None when neither is set."""
 		import frappe
 
-		code = (item.get("custom_hs_code_") or item.get("custom_sac_code") or "").strip()
-		if not code and item.get("item_code"):
-			row = frappe.db.get_value(
-				"Item", item.item_code, ["custom_hs_code_", "custom_sac_code"], as_dict=True
+		hs = (item.get("custom_hs_code_") or "").strip()
+		isic = (item.get("custom_sac_code") or "").strip()
+		if not (hs or isic) and item.get("item_code"):
+			row = (
+				frappe.db.get_value(
+					"Item", item.item_code, ["custom_hs_code_", "custom_sac_code"], as_dict=True
+				)
+				or {}
 			)
-			if row:
-				code = (row.get("custom_hs_code_") or row.get("custom_sac_code") or "").strip()
-		return code or None
+			hs = (row.get("custom_hs_code_") or "").strip()
+			isic = (row.get("custom_sac_code") or "").strip()
+		if hs:
+			return "hsn", hs
+		if isic:
+			return "isic", isic
+		return None
+
+	def item_code_for_line(self, item):
+		found = self.line_classification(item)
+		return found[1] if found else None
+
+	@staticmethod
+	def _email(party_email, address_name):
+		import frappe
+
+		if party_email:
+			return party_email
+		if address_name:
+			return frappe.db.get_value("Address", address_name, "email_id")
+		return None
 
 	def validate_document(self, doc):
 		"""Everything NRS would reject for missing data, in one message."""
@@ -185,19 +206,35 @@ class NgProfile(BaseProfile):
 			return  # purchase invoices are received through NRS, not sent
 
 		problems = []
-		if not (frappe.db.get_value("Company", doc.company, "tax_id") or "").strip():
+		company = frappe.db.get_value("Company", doc.company, ["tax_id", "email"], as_dict=True) or {}
+		if not (company.get("tax_id") or "").strip():
 			problems.append(_("Company {0} has no Tax ID (TIN).").format(doc.company))
+		if not self._email(company.get("email"), doc.get("company_address")):
+			problems.append(
+				_("Company {0} needs an email (on the Company or its invoice address).").format(doc.company)
+			)
 
 		if self.invoice_kind(doc) != "B2C":
 			row = (
-				frappe.db.get_value("Customer", doc.customer, ["tax_id", "custom_rc_number"], as_dict=True)
+				frappe.db.get_value(
+					"Customer", doc.customer, ["tax_id", "custom_rc_number", "email_id"], as_dict=True
+				)
 				or {}
 			)
-			if not self.buyer_tin(row.get("tax_id"), row.get("custom_rc_number")):
+			tin = self.buyer_tin(row.get("tax_id"), row.get("custom_rc_number"))
+			if not tin:
 				problems.append(
 					_(
 						"Customer {0} needs a Tax ID (TIN) or a CAC RC Number for a B2B or B2G invoice."
 					).format(doc.customer)
+				)
+			elif len(tin) < 5:
+				problems.append(_("Customer {0}'s Tax ID {1} is too short.").format(doc.customer, tin))
+			if not self._email(row.get("email_id"), doc.get("customer_address")):
+				problems.append(
+					_("Customer {0} needs an email (on the Customer or its invoice address).").format(
+						doc.customer
+					)
 				)
 
 		missing = [
