@@ -52,22 +52,18 @@ def validate_accredited_service_provider(doc, method=None):
     profile.validate_document(doc)
 
     if profile.requires_party_address(doc):
-        validate_party_address(doc)
+        validate_party_address(doc, profile)
 
 
-def get_address_required_fields():
-    return [
-        ("address_line1", _("Address Line 1")),
-        ("city", _("City")),
-        ("pincode", _("Postal Code")),
-        ("country", _("Country")),
-        ("email_id", _("Email Address")),
-        ("phone", _("Phone")),
-    ]
-
-def validate_party_address(doc):
+def validate_party_address(doc, profile=None):
     """Customer (Sales) / Supplier (Purchase) address must have every field
-    e-invoicing needs. Lists all missing fields in one message."""
+    the company's country profile requires (profile.address_required_fields,
+    plus the region where the country requires one). Lists all missing
+    fields in one message."""
+    if profile is None:
+        country = frappe.get_cached_value("Company", doc.company, "country")
+        profile = get_profile_for_country(country)
+
     if doc.doctype == "Sales Invoice":
         party_type, party = "Customer", doc.customer
         address_name = doc.get("customer_address") or frappe.db.get_value(
@@ -88,13 +84,7 @@ def validate_party_address(doc):
         )
 
     address = frappe.get_doc("Address", address_name)
-    missing = [label for field, label in get_address_required_fields() if not (address.get(field) or "").strip()]
-
-    # Emirate only for UAE addresses
-    if (address.country or "").strip().lower() in ("united arab emirates", "uae") and not (
-        address.get("emirate") or ""
-    ).strip():
-        missing.append(_("Emirate"))
+    missing = profile.missing_address_fields(address)
 
     if missing:
         frappe.throw(
@@ -103,7 +93,8 @@ def validate_party_address(doc):
             ),
             title=_("Address Details Missing"),
         )
-  
+
+
 def success_log(
     title=None,
     document_id=None,

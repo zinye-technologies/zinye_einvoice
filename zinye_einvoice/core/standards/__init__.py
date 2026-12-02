@@ -56,11 +56,22 @@ class BaseProfile:
 	region_field = None  # Address field holding the subdivision, if the country has one
 	region_codes = {}  # region name (lower-cased) -> subdivision code
 	region_required = False  # throw when a domestic address has no recognised region
+	region_label = None  # what the region is called in messages, e.g. "Emirate"
 	uom_piece_code = "EA"
 
 	# ---- which invoices the company sends ------------------------------
 	# Nigeria sends sales invoices only (purchase invoices arrive through NRS).
 	sent_doctypes = ("Sales Invoice", "Purchase Invoice")
+
+	# ---- party address --------------------------------------------------
+	# Address fields a buyer/supplier address must have before an invoice is
+	# sent, as (fieldname, label). Peppol needs street, city and country;
+	# a country adds what its authority or providers insist on.
+	address_required_fields = (
+		("address_line1", "Address Line 1"),
+		("city", "City"),
+		("country", "Country"),
+	)
 
 	# ---- generic helpers (rarely overridden) ----------------------------
 	def money(self, value):
@@ -133,6 +144,22 @@ class BaseProfile:
 
 	def region_names(self):
 		return [n.title() for n in self.region_codes]
+
+	def missing_address_fields(self, address):
+		"""Labels of the required fields ``address`` lacks, region included
+		for a domestic address when this country requires one."""
+		missing = [
+			_(label) for field, label in self.address_required_fields
+			if not str(address.get(field) or "").strip()
+		]
+		if (
+			self.region_required
+			and self.region_field
+			and codes.country_code(address.get("country")) == self.country_code
+			and not str(address.get(self.region_field) or "").strip()
+		):
+			missing.append(_(self.region_label or "Region"))
+		return missing
 
 	def validate_document(self, doc):
 		"""Country rules checked before an invoice is sent. Default: none."""

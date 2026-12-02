@@ -87,6 +87,13 @@ class AeProfile(PintProfile):
 	region_field = "emirate"
 	region_codes = EMIRATE_CODES
 	region_required = True  # PINT-AE IBR-144-ae
+	region_label = "Emirate"
+	# upstream rule for this country's providers: postal code, email and phone too
+	address_required_fields = PintProfile.address_required_fields + (
+		("pincode", "Postal Code"),
+		("email_id", "Email Address"),
+		("phone", "Phone"),
+	)
 	uom_piece_code = "EA"
 
 	legal_registration_types = LEGAL_REGISTRATION_TYPES

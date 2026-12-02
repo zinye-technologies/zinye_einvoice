@@ -26,6 +26,7 @@ class BeProfile(EN16931Profile):
 
 	region_field = None  # Belgium has no subdivision requirement
 	region_required = False
+	address_required_fields = EN16931Profile.address_required_fields + (("pincode", "Postal Code"),)
 
 	# A Belgian adapter's status flow ends when the buyer's access point
 	# has the document ("delivered"); there is no clearance result to wait

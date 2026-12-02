@@ -120,6 +120,13 @@ class NgProfile(BaseProfile):
 	region_field = "state"
 	region_codes = REGION_CODES
 	region_required = True
+	region_label = "State"
+	# same as the rule every country had before profiles carried it
+	address_required_fields = BaseProfile.address_required_fields + (
+		("pincode", "Postal Code"),
+		("email_id", "Email Address"),
+		("phone", "Phone"),
+	)
 	lga_field = "custom_lga"
 
 	# Purchase invoices arrive through NRS from the supplier; only sales are sent.

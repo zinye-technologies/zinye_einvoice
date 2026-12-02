@@ -180,8 +180,17 @@ scheduler_events = {
         "*/5 * * * *": [
             "zinye_einvoice.core.status_sync.sync_pending_invoices",
         ],
+        # provider jobs (einvoice_scheduled_jobs below), only where the provider is used
         "17 * * * *": [
-            "zinye_einvoice.countries.ae.providers.kgrn.adapter.pull_incoming_scheduled",
+            "zinye_einvoice.core.scheduler.run_hourly",
         ],
     }
+}
+
+# Provider jobs run by core/scheduler.py only on sites with an enabled
+# E-Invoice Settings row for that provider.
+einvoice_scheduled_jobs = {
+    "hourly": {
+        "KGRN Chartered Accountants": "zinye_einvoice.countries.ae.providers.kgrn.adapter.pull_incoming_scheduled",
+    },
 }

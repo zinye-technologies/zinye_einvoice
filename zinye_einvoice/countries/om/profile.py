@@ -49,6 +49,13 @@ class OmProfile(PintProfile):
 
 	region_field = "custom_governorate"
 	region_codes = GOVERNORATE_CODES
+	region_label = "Governorate"
+	# upstream rule for this country's providers: postal code, email and phone too
+	address_required_fields = PintProfile.address_required_fields + (
+		("pincode", "Postal Code"),
+		("email_id", "Email Address"),
+		("phone", "Phone"),
+	)
 
 	def endpoint_id_from_tax_id(self, tax_id):
 		digits = "".join(c for c in (tax_id or "") if c.isdigit())

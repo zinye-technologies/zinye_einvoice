@@ -7,3 +7,4 @@ zinye_einvoice.patches.v4_0.rename_provider_settings_to_einvoice_settings
 # Patches added in this section will be executed after doctypes are migrated
 zinye_einvoice.patches.v4_0.move_company_einvoice_settings
 zinye_einvoice.patches.v5_0.drop_last_access_token
+zinye_einvoice.patches.v5_0.remove_unused_country_fields
