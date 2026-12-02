@@ -15,7 +15,11 @@ CONFIRM_PATH = (
 )
 DOWNLOAD_PATH = "/api/v1/invoice/download/{irn}"  # GET the signed invoice
 UPDATE_PATH = "/api/v1/invoice/update/{irn}"  # PATCH payment status
-ENTITY_PATH = "/api/v1/entity/{business_id}"  # GET the taxpayer entity (auth check) (verify)
+# Test Auth asks /confirm about an IRN that cannot exist: NRS answers 401/403
+# for wrong keys and 404 (or a 4xx about the IRN) once the keys are accepted.
+# The public docs list no entity or ping endpoint.
+AUTH_CHECK_INVOICE_NO = "AUTHCHECK"
+AUTH_CHECK_DATE = "19700101"
 
 # ---- invoice type codes (resources/invoice-types) -------------------------
 # NRS's own list, NOT UNCL1001: 380 is the credit note and 381 the invoice.
