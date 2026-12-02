@@ -22,6 +22,7 @@ from frappe.utils import now_datetime
 from frappe.utils.file_manager import save_file
 from lxml import etree
 from zinye_einvoice.core.base import BaseAdapter
+from zinye_einvoice.core.environments import effective_base_url
 from zinye_einvoice.core.webhook_auth import listener_url, without_key
 
 PROVIDER = "A-Cube"
@@ -422,7 +423,7 @@ def _import_incoming_document(data, settings=None):
     xml = None
     candidates = [settings] if settings else [frappe.get_doc("E-Invoice Settings", r) for r in _acube_settings_rows()]
     for row_settings in candidates:
-        if "be" not in (row_settings.base_url_override or row_settings.base_url or "").split("//")[-1].split(".")[0]:
+        if "be" not in effective_base_url(row_settings).split("//")[-1].split(".")[0]:
             continue  # only Belgian A-Cube rows (be / be-sandbox)
         try:
             xml = ACubeAdapter(row_settings).fetch_incoming_xml(document_id, document_type)

@@ -174,8 +174,8 @@ Before anyone opens an editor, set expectations: most of the app does not care w
   *On screen:* when the XML/PDF attachments appear — immediately or a few minutes later — and whether the PDF button says "not supported".
 - **Incoming (purchase) invoices.** Each ASP delivers received invoices in its own format (pull endpoint, webhook payload, or both). `parse_incoming_invoice` turns it into the one common dict that `get_purchase_inv.py` understands; an ASP may offer nothing here until later.
   *On screen:* the *E-Invoice Incoming Invoice* list fills, or stays empty.
-- **Sandbox vs production.** Different base URLs, sometimes different credentials. That is the *Base URL Override* field, not code.
-  *On screen:* Provider Settings → Base URL Override.
+- **Sandbox vs production.** Different base URLs, sometimes different credentials. Each settings row holds both sets (the `sandbox_*` fields) and its Environment picks one; `BaseAdapter` wraps `self.settings` so `self.settings.api_key` or `get_password("client_secret")` already returns the active environment's value (`core/environments.py`). Declare the provider's addresses in `BASE_URLS` (`{"Sandbox": ..., "Production": ...}`) so the form fills them and refuses a crossed-over URL. Extra per-environment fields (NRS crypto keys) go in the adapter's `ENVIRONMENT_FIELDS`, with a `custom_sandbox_*` copy in the country fixture.
+  *On screen:* E-Invoice Settings → Production and Sandbox / Pre-Production sections.
 
 ### What may come in the future that the design already allows
 

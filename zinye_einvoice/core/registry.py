@@ -172,10 +172,18 @@ def get_provider_defaults(company: str, provider: str, environment: str | None =
 	if not adapter_class:
 		return {}
 	from zinye_einvoice.core.base import BaseAdapter
+	from zinye_einvoice.core.environments import PRODUCTION, TEST_ENVIRONMENTS
 
+	urls = adapter_class.BASE_URLS or {}
+	test_url = urls.get(environment) if environment in TEST_ENVIRONMENTS else None
+	test_url = test_url or next((urls[e] for e in TEST_ENVIRONMENTS if urls.get(e)), None)
 	return {
 		"auth_type": adapter_class.AUTH_TYPE,
-		"base_url": (adapter_class.BASE_URLS or {}).get(environment or ""),
+		# kept for callers that ask for one environment's address
+		"base_url": urls.get(environment or ""),
+		"production_base_url": urls.get(PRODUCTION),
+		"sandbox_base_url": test_url,
+		"requires_ip_whitelist": bool(getattr(adapter_class, "REQUIRES_IP_WHITELIST", False)),
 		# NRS clears synchronously and has no webhooks: the form hides the tab.
 		"uses_webhooks": adapter_class.register_webhook is not BaseAdapter.register_webhook,
 	}
@@ -193,6 +201,8 @@ def get_adapter(settings):
 			)
 		)
 	adapter_class = frappe.get_attr(dotted_path)
+	# BaseAdapter wraps settings so the adapter reads the row's current
+	# Environment's connection fields (core/environments.py)
 	return adapter_class(settings, profile)
 
 

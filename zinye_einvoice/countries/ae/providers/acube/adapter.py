@@ -25,6 +25,7 @@ from lxml import etree
 from datetime import timedelta
 from frappe.rate_limiter import rate_limit
 from zinye_einvoice.core.base import BaseAdapter
+from zinye_einvoice.core.environments import effective_base_url
 
 PROVIDER = "A-Cube"
 LOGIN_URL = "https://common.api.acubeapi.com/login"
@@ -560,9 +561,12 @@ def _ae_settings_rows():
 	rows = frappe.get_all(
 		"E-Invoice Settings",
 		filters={"provider": PROVIDER, "enabled": 1},
-		fields=["name", "base_url", "base_url_override"],
+		fields=[
+			"name", "custom_environment", "base_url", "base_url_override",
+			"sandbox_base_url", "sandbox_base_url_override",
+		],
 	)
-	return [r.name for r in rows if "//ae" in (r.base_url_override or r.base_url or "")]
+	return [r.name for r in rows if "//ae" in effective_base_url(r)]
 
 
 def _settings_for_token(token):

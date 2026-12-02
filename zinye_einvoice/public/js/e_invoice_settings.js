@@ -162,8 +162,23 @@ function apply_provider_defaults(frm) {
             if (defaults.auth_type && frm.doc.auth_type !== defaults.auth_type) {
                 frm.set_value("auth_type", defaults.auth_type);
             }
-            if (defaults.base_url && !frm.doc.base_url) {
-                frm.set_value("base_url", defaults.base_url);
+            if (defaults.production_base_url && !frm.doc.base_url) {
+                frm.set_value("base_url", defaults.production_base_url);
             }
+            if (defaults.sandbox_base_url && !frm.doc.sandbox_base_url) {
+                frm.set_value("sandbox_base_url", defaults.sandbox_base_url);
+            }
+            show_environment_intro(frm, defaults);
         });
+}
+
+// Say which set of keys this row uses right now, so nobody tests against
+// production by accident (core/environments.py).
+function show_environment_intro(frm, defaults) {
+    const env = frm.doc.custom_environment || "Sandbox";
+    const live = env === "Production";
+    let text = live
+        ? __("Environment is Production: invoices are reported for real with the keys in the Production section.")
+        : __("Environment is {0}: invoices go to the sandbox with the keys in the Sandbox / Pre-Production section. Nothing is reported for real.", [__(env)]);
+    frm.set_intro(text, live ? "orange" : "blue");
 }

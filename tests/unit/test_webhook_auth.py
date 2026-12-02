@@ -17,6 +17,7 @@ def _row(name, provider=FLICK, company="Acme", key="key-acme", enabled=1, **fiel
 	passwords = {"webhook_listener_key": key}
 	if "webhook_secret" in fields:
 		passwords["webhook_secret"] = fields.pop("webhook_secret")
+	fields.setdefault("custom_environment", "Production")
 	return store.add(SETTINGS, name, provider=provider, company=company, enabled=enabled,
 	                 participant_id=f"pid-{name}", passwords=passwords, **fields)
 

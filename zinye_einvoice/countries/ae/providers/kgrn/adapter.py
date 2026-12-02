@@ -99,6 +99,7 @@ class KgrnAdapter(BaseAdapter):
 	DOCUMENT_FETCH_RETRY_ATTEMPTS = 2
 	DOCUMENT_FETCH_RETRY_DELAY_SECONDS = 3
 	PUSH_STATE = "submit"  # "draft" stores and validates without transmitting
+	BASE_URLS = {"Sandbox": UAT_URL, "Pre-Production": UAT_URL, "Production": LIVE_URL}  # noqa: RUF012
 
 	# ---------------------------------------------------------- auth
 	def get_base_url(self):

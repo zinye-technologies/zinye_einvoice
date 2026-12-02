@@ -1,9 +1,10 @@
 """Controller for E-Invoice Settings.
 
-One doctype holds a company's whole e-invoicing setup. A company can have
-several rows (one per provider + environment); the row with Use for
-Submission ticked decides whether e-invoicing is on for the company and
-which provider sends its invoices.
+One doctype holds a company's whole e-invoicing setup. A row keeps both the
+production and the sandbox connection details; its Environment picks which
+set is used (core/environments.py). A company can have several rows; the
+row with Use for Submission ticked decides whether e-invoicing is on for
+the company and which provider sends its invoices.
 """
 
 import frappe
@@ -16,7 +17,9 @@ class EInvoiceSettings(Document):
 		self.check_provider_registered()
 		self.apply_provider_defaults()
 		self.check_duplicate()
+		self.mark_environments_split()
 		self.check_auth_fields()
+		self.check_environment_safety()
 		self.enforce_single_enabled_environment()
 		self.enforce_single_submission_row()
 		self.ensure_webhook_listener_key()
@@ -71,8 +74,10 @@ class EInvoiceSettings(Document):
 		defaults = get_provider_defaults(self.company, self.provider, self.get("custom_environment"))
 		if defaults.get("auth_type"):
 			self.auth_type = defaults["auth_type"]
-		if defaults.get("base_url") and not self.base_url:
-			self.base_url = defaults["base_url"]
+		if defaults.get("production_base_url") and not self.base_url:
+			self.base_url = defaults["production_base_url"]
+		if defaults.get("sandbox_base_url") and not self.get("sandbox_base_url"):
+			self.sandbox_base_url = defaults["sandbox_base_url"]
 
 		from zinye_einvoice.core.registry import adapter_class_for
 
@@ -83,11 +88,47 @@ class EInvoiceSettings(Document):
 		if adapter_class:
 			adapter_class.prepare_settings(self)
 
+	def mark_environments_split(self):
+		"""New rows keep their test keys in the sandbox fields from the start;
+		older rows are moved over once by core/environments.split_existing_rows."""
+		if self.is_new():
+			self.environments_split = 1
+
 	def check_auth_fields(self):
-		if self.auth_type == "api_key" and not self.get_password("api_key", raise_exception=False):
-			frappe.throw(_("Please enter the API Key for Auth Type api_key."))
-		if self.auth_type == "oauth2" and not (self.client_id and self.get_password("client_secret", raise_exception=False)):
-			frappe.throw(_("Please enter Client ID and Client Secret for Auth Type oauth2."))
+		"""The keys of the Environment the row is set to must be filled in."""
+		from zinye_einvoice.core.environments import is_test_environment, settings_for_environment
+
+		active = settings_for_environment(self)
+		where = _("Sandbox") if is_test_environment(self.get("custom_environment")) else _("Production")
+		if self.auth_type == "api_key" and not active.get_password("api_key", raise_exception=False):
+			frappe.throw(_("Please enter the {0} API Key for Auth Type api_key.").format(where))
+		if self.auth_type == "oauth2" and not (
+			active.client_id and active.get_password("client_secret", raise_exception=False)
+		):
+			frappe.throw(_("Please enter the {0} Client ID and Client Secret for Auth Type oauth2.").format(where))
+
+	def check_environment_safety(self):
+		"""Test environments never point at a production address, and
+		Production warns when it still carries the sandbox keys."""
+		from zinye_einvoice.core.environments import (
+			check_environment_urls,
+			is_test_environment,
+			same_credentials,
+		)
+
+		check_environment_urls(self)
+		if is_test_environment(self.get("custom_environment")):
+			return
+		same = same_credentials(self)
+		if same:
+			frappe.msgprint(
+				_(
+					"Environment is Production but these production fields hold the same value as the sandbox ones: {0}. "
+					"Enter the production keys from your provider's live account."
+				).format(", ".join(same)),
+				title=_("Sandbox keys on Production?"),
+				indicator="orange",
+			)
 
 	def check_provider_registered(self):
 		"""A row can only be saved for a provider that has an adapter in

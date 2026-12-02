@@ -66,6 +66,18 @@ class NrsApiAdapter(BaseAdapter):
 	FINAL_REPORTING_STATUSES = ("reported", "rejected", "failed", "cancelled")
 
 	PROVIDER_NAME = "NRS"  # for messages
+	# MBS test mode and production mode have their own Business ID, Service
+	# ID and crypto keys; the sandbox copies are custom_sandbox_nrs_*
+	# (core/environments.py).
+	ENVIRONMENT_FIELDS = (
+		"custom_nrs_business_id",
+		"custom_nrs_service_id",
+		"custom_nrs_public_key",
+		"custom_nrs_certificate",
+		"custom_nrs_report_base_url",  # portal "Report Base URL"; not called yet
+	)
+	# NRS only accepts calls from whitelisted server IPs (portal, API Integration).
+	REQUIRES_IP_WHITELIST = True
 	PATH_PREFIX = ""  # an APP that serves the NRS paths under its own prefix sets this
 
 	# ---------------------------------------------------------- subclass hooks
@@ -75,15 +87,17 @@ class NrsApiAdapter(BaseAdapter):
 	# ---------------------------------------------------------- plumbing
 	@classmethod
 	def prepare_settings(cls, settings):
-		"""Accept the whole crypto_keys.txt pasted into NRS Public Key: keep its
-		public_key there and move its certificate to NRS Certificate."""
-		keys = parse_crypto_keys(settings.get("custom_nrs_public_key"))
-		if not keys:
-			return
-		if keys.get("public_key"):
-			settings.custom_nrs_public_key = keys["public_key"]
-		if keys.get("certificate"):
-			settings.custom_nrs_certificate = keys["certificate"]
+		"""Accept the whole crypto_keys.txt pasted into an NRS Public Key field
+		(production or sandbox): keep its public_key there and move its
+		certificate to the matching NRS Certificate field."""
+		for key_field, cert_field in CRYPTO_KEY_FIELDS:
+			keys = parse_crypto_keys(settings.get(key_field))
+			if not keys:
+				continue
+			if keys.get("public_key"):
+				setattr(settings, key_field, keys["public_key"])
+			if keys.get("certificate"):
+				setattr(settings, cert_field, keys["certificate"])
 
 	def api_url(self, path):
 		base = self.get_base_url()
@@ -281,6 +295,13 @@ def regenerate_qr(invoice_name: str):
 	payload = encrypt_qr_payload(irn, config["certificate"], config["public_key"])
 	frappe.db.set_value("Sales Invoice", doc.name, "custom_nrs_qr_data", payload, update_modified=False)
 	return {"irn": irn}
+
+
+# (public key field, certificate field), production then sandbox
+CRYPTO_KEY_FIELDS = (
+	("custom_nrs_public_key", "custom_nrs_certificate"),
+	("custom_sandbox_nrs_public_key", "custom_sandbox_nrs_certificate"),
+)
 
 
 def parse_crypto_keys(text):
