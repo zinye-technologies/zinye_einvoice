@@ -4,10 +4,13 @@ import json
 import frappe
 from frappe import _
 
-# from quietly turning into "store secrets in the database".
+# Keys blanked out before a provider response is saved on E-Invoice Settings,
+# so the diagnostics fields never turn into "store secrets in the database".
 _SENSITIVE_KEYS = {
 	"secret", "webhook_secret", "client_secret", "api_secret",
-	"access_token", "token", "api_key", "password",
+	"access_token", "refresh_token", "id_token", "token", "jwt",
+	"api_key", "apikey", "password", "private_key", "authorization",
+	"certificate_passphrase",
 }
 
 

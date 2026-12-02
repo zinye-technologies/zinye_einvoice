@@ -144,7 +144,7 @@ class KgrnAdapter(BaseAdapter):
 		extra = kwargs.pop("headers", None)
 		r = requests.request(method, url, headers=self.get_auth_headers(extra), timeout=TIMEOUT, **kwargs)
 		if r.status_code == 401 and self.settings.auth_type == "oauth2":
-			frappe.cache().delete_value(self._cache_key())  # token died early: once more
+			self.clear_cached_token()  # token died early: once more
 			r = requests.request(method, url, headers=self.get_auth_headers(extra), timeout=TIMEOUT, **kwargs)
 		return r
 

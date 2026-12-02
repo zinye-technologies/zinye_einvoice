@@ -162,6 +162,7 @@ class _Cache:
 
 	def __init__(self):
 		self.data = {}
+		self.ttl = {}
 
 	def make_key(self, key):
 		return f"test.local|{key}"
@@ -174,6 +175,17 @@ class _Cache:
 
 	def delete(self, key):
 		self.data.pop(key, None)
+
+	# frappe.cache().get_value / set_value / delete_value: the site-prefixed API
+	def get_value(self, key, *args, **kwargs):
+		return self.data.get(self.make_key(key))
+
+	def set_value(self, key, value, expires_in_sec=None, *args, **kwargs):
+		self.data[self.make_key(key)] = value
+		self.ttl[self.make_key(key)] = expires_in_sec
+
+	def delete_value(self, key, *args, **kwargs):
+		self.data.pop(self.make_key(key), None)
 
 
 class Recorder:
