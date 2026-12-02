@@ -131,12 +131,12 @@ doctype_list_js = {
 # =====================================================================
 doc_events = {
     "Sales Invoice": {
-        "on_submit": "zinye_einvoice.core.submit_sales.generate_and_send_einvoice",
+        "on_submit": "zinye_einvoice.core.send.queue_invoice",
         "before_submit": "zinye_einvoice.core.validation.validate_accredited_service_provider",
         "before_cancel": "zinye_einvoice.core.validation.block_cancel_if_reported",
     },
     "Purchase Invoice": {
-        "on_submit": "zinye_einvoice.core.send_purchase.generate_and_send_einvoice",
+        "on_submit": "zinye_einvoice.core.send.queue_invoice",
         "before_submit": "zinye_einvoice.core.validation.validate_accredited_service_provider",
         "before_cancel": "zinye_einvoice.core.validation.block_cancel_if_reported",
     },
@@ -160,6 +160,7 @@ scheduler_events = {
     "cron": {
         "* * * * *": [
             "zinye_einvoice.core.webhook.update_webhook_logs",
+            "zinye_einvoice.core.send.retry_due_invoices",
         ],
         "*/5 * * * *": [
             "zinye_einvoice.core.status_sync.sync_pending_invoices",

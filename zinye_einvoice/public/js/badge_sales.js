@@ -2,5 +2,6 @@
 frappe.ui.form.on("Sales Invoice", {
     refresh(frm) {
         einvoice_render_status_ribbon(frm);
+        einvoice_show_send_error(frm);
     },
 });

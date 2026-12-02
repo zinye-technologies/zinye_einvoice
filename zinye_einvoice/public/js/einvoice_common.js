@@ -40,7 +40,13 @@ function einvoice_render_status_ribbon(frm) {
 
         // label, ribbon colour
         let ribbon = null;
-        if (einvoice === "FAILED" || reporting === "FAILED" || reporting === "REJECTED") {
+        if (einvoice === "QUEUED" || einvoice === "SENDING") {
+            ribbon = [einvoice === "QUEUED" ? "Queued" : "Sending", "#8A8F94"];
+        } else if (einvoice === "RETRYING") {
+            ribbon = ["Retrying", "#F29D1C"];
+        } else if (einvoice === "FAILED") {
+            ribbon = ["Send Failed", "#E0232E"];
+        } else if (reporting === "FAILED" || reporting === "REJECTED") {
             ribbon = [reporting === "REJECTED" ? authority + " Rejected" : authority + " Failed", "#E0232E"];
         } else if (einvoice === "SUCCESS" && reporting === "REPORTED") {
             ribbon = [authority + " Reported", "#23B33A"];
@@ -71,3 +77,38 @@ function einvoice_render_status_ribbon(frm) {
         frm.refresh_field(field);
     });
 }
+
+// Send Invoice button: never sent, failed or waiting for a retry, or the tax
+// authority turned the provider's document down (a new one is sent).
+// Queued / Sending invoices are already on their way.
+function einvoice_can_send(frm) {
+    if (frm.doc.docstatus !== 1) {
+        return false;
+    }
+    const status = frm.doc.custom_einvoice_status || "";
+    const reporting = (frm.doc.custom_reporting_status || "").toLowerCase();
+    return (
+        ["", "Not Submitted", "Failed", "Retrying"].includes(status) ||
+        (status === "Success" && ["failed", "rejected"].includes(reporting))
+    );
+}
+
+// Shown under the status ribbon while a send is retrying or after it failed.
+function einvoice_show_send_error(frm) {
+    const status = frm.doc.custom_einvoice_status;
+    if (!["Failed", "Retrying"].includes(status) || !frm.doc.custom_einvoice_last_error) {
+        return;
+    }
+    let text = __("E-Invoice send failed: {0}", [frm.doc.custom_einvoice_last_error]);
+    if (status === "Retrying" && frm.doc.custom_einvoice_next_retry) {
+        text = __("E-Invoice send will be retried at {0}. Last error: {1}", [
+            frappe.datetime.str_to_user(frm.doc.custom_einvoice_next_retry),
+            frm.doc.custom_einvoice_last_error,
+        ]);
+    }
+    frm.dashboard.set_headline_alert(
+        frappe.utils.escape_html(text),
+        status === "Failed" ? "red" : "orange"
+    );
+}
+

@@ -113,8 +113,9 @@ zinye_einvoice/zinye_einvoice/
 │   │   ├── en16931/profile.py    # EN16931Profile: Peppol BIS 3.0 defaults (BE, NL, DE, Nordics)
 │   │   └── ubl/builder.py        # UBL 2.1 Invoice / CreditNote from an ERPNext invoice + a profile
 │   ├── provider_settings.py      # the active Provider Settings row for a company
-│   ├── submit_sales.py           # Sales Invoice on_submit hook, buttons, bulk submit
-│   ├── send_purchase.py          # the same for Purchase Invoice
+│   ├── send.py                   # on_submit queues; background worker sends, retries, records status
+│   ├── submit_sales.py           # Sales Invoice Send / bulk send endpoints (call send.py)
+│   ├── send_purchase.py          # the same for Purchase Invoice, plus its status button
 │   ├── status_sync.py            # 5-minute scheduler poll, every country, every provider
 │   ├── attach.py                 # buttons for status / XML / PDF, attaching files
 │   ├── webhook.py                # webhook buttons + logs
