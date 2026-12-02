@@ -39,7 +39,10 @@ def _row(environment, **fields):
 		api_secret="live-secret",
 		custom_nrs_public_key="LIVE-PUB",
 		custom_nrs_certificate="LIVE-CERT",
-		custom_nrs_service_id="ABCD1234",
+		custom_nrs_service_id="LIVE1234",
+		custom_nrs_business_id="live-biz",
+		custom_sandbox_nrs_service_id="TEST1234",
+		custom_sandbox_nrs_business_id="test-biz",
 		sandbox_base_url="https://sandbox.example",
 		sandbox_api_key="test-key",
 		sandbox_api_secret="test-secret",
@@ -81,8 +84,11 @@ def test_the_adapter_sees_the_keys_of_the_environment(environment, expected):
 		s.get("custom_nrs_public_key"),
 		adapter._password("custom_nrs_certificate"),
 	) == expected
-	# shared fields are the same in both environments
-	assert s.custom_nrs_service_id == "ABCD1234" and s.name == "ROW-1"
+	# NRS IDs differ per MBS mode; the row's own fields are shared
+	test = environment != "Production"
+	assert s.custom_nrs_service_id == ("TEST1234" if test else "LIVE1234")
+	assert s.get("custom_nrs_business_id") == ("test-biz" if test else "live-biz")
+	assert s.name == "ROW-1" and s.company == "Acme"
 
 
 def test_sandbox_never_falls_back_to_production_keys():
@@ -126,6 +132,7 @@ def test_other_adapters_have_no_nrs_fields():
 	row = _row("Sandbox")
 	view = env.settings_for_environment(row, BaseAdapter)
 	assert view.get("custom_nrs_public_key") == "LIVE-PUB"  # not a per-environment field there
+	assert view.custom_nrs_service_id == "LIVE1234"
 	assert view.api_key == "test-key"
 
 

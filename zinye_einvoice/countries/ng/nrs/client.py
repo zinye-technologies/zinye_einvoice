@@ -66,9 +66,15 @@ class NrsApiAdapter(BaseAdapter):
 	FINAL_REPORTING_STATUSES = ("reported", "rejected", "failed", "cancelled")
 
 	PROVIDER_NAME = "NRS"  # for messages
-	# The crypto keys differ between the sandbox and production MBS accounts;
-	# their sandbox copies are custom_sandbox_nrs_* (core/environments.py).
-	ENVIRONMENT_FIELDS = ("custom_nrs_public_key", "custom_nrs_certificate")
+	# MBS test mode and production mode have their own Business ID, Service
+	# ID and crypto keys; the sandbox copies are custom_sandbox_nrs_*
+	# (core/environments.py).
+	ENVIRONMENT_FIELDS = (
+		"custom_nrs_business_id",
+		"custom_nrs_service_id",
+		"custom_nrs_public_key",
+		"custom_nrs_certificate",
+	)
 	# NRS only accepts calls from whitelisted server IPs (portal, API Integration).
 	REQUIRES_IP_WHITELIST = True
 	PATH_PREFIX = ""  # an APP that serves the NRS paths under its own prefix sets this

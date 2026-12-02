@@ -17,11 +17,11 @@
   "name": "E-Invoice Settings-custom_nrs_business_id",
   "dt": "E-Invoice Settings",
   "fieldname": "custom_nrs_business_id",
-  "label": "NRS Business ID",
+  "label": "NRS Business ID (Production)",
   "fieldtype": "Data",
   "insert_after": "custom_nrs_section",
   "translatable": 0,
-  "description": "The business (entity) ID from the NRS MBS or provider dashboard."
+  "description": "The business ID on the MBS portal in production mode (My Account > API Integration)."
  },
  {
   "doctype": "Custom Field",
@@ -29,12 +29,12 @@
   "name": "E-Invoice Settings-custom_nrs_service_id",
   "dt": "E-Invoice Settings",
   "fieldname": "custom_nrs_service_id",
-  "label": "NRS Service ID",
+  "label": "NRS Service ID (Production)",
   "fieldtype": "Data",
   "insert_after": "custom_nrs_business_id",
   "translatable": 0,
   "length": 8,
-  "description": "The 8-character service ID NRS issued. It is part of every IRN."
+  "description": "The 8-character service ID in the production IRN template. It is part of every IRN."
  },
  {
   "doctype": "Custom Field",
@@ -96,6 +96,31 @@
   "translatable": 0,
   "length": 1000,
   "description": "certificate from the sandbox crypto_keys.txt."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
+  "name": "E-Invoice Settings-custom_sandbox_nrs_business_id",
+  "dt": "E-Invoice Settings",
+  "fieldname": "custom_sandbox_nrs_business_id",
+  "label": "NRS Business ID (Sandbox)",
+  "fieldtype": "Data",
+  "insert_after": "custom_sandbox_nrs_certificate",
+  "translatable": 0,
+  "description": "The business ID on the MBS portal in test mode. Used when Environment is Sandbox or Pre-Production."
+ },
+ {
+  "doctype": "Custom Field",
+  "module": "E-Invoice",
+  "name": "E-Invoice Settings-custom_sandbox_nrs_service_id",
+  "dt": "E-Invoice Settings",
+  "fieldname": "custom_sandbox_nrs_service_id",
+  "label": "NRS Service ID (Sandbox)",
+  "fieldtype": "Data",
+  "insert_after": "custom_sandbox_nrs_business_id",
+  "translatable": 0,
+  "length": 8,
+  "description": "The 8-character service ID in the test-mode IRN template."
  },
  {
   "doctype": "Custom Field",

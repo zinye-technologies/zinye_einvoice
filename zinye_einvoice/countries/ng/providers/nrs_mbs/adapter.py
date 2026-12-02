@@ -28,7 +28,12 @@ API_SECRET_HEADER = "x-api-secret"
 class NrsMbsAdapter(NrsApiAdapter):
 	PROVIDER_NAME = "NRS MBS"
 	AUTH_TYPE = "api_key"
-	BASE_URLS = {"Sandbox": "https://sandbox.einvoice.nrs.gov.ng"}  # noqa: RUF012  (portal, My Account > API Integration)
+	# MBS portal, My Account > API Integration, in test and production mode
+	BASE_URLS = {  # noqa: RUF012
+		"Sandbox": "https://sandbox.einvoice.nrs.gov.ng",
+		"Pre-Production": "https://sandbox.einvoice.nrs.gov.ng",
+		"Production": "https://einvoice1.nrs.gov.ng",
+	}
 
 	def get_auth_headers(self, extra=None):
 		key = self._password("api_key")

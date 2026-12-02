@@ -593,12 +593,12 @@ def test_nrs_provider_fills_auth_type_and_sandbox_url(monkeypatch):
 	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Sandbox") == {
 		"auth_type": "api_key",
 		"base_url": "https://sandbox.einvoice.nrs.gov.ng",
-		"production_base_url": None,
+		"production_base_url": "https://einvoice1.nrs.gov.ng",
 		"sandbox_base_url": "https://sandbox.einvoice.nrs.gov.ng",
 		"requires_ip_whitelist": True,
 		"uses_webhooks": False,
 	}
-	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Production")["base_url"] is None
+	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Production")["base_url"] == "https://einvoice1.nrs.gov.ng"
 	assert registry.get_provider_defaults("Zinye", "Unknown", "Sandbox") == {}
 
 
