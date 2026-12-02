@@ -541,6 +541,7 @@ def test_mbs_needs_key_and_secret(api):
 		(200, {"data": {}}, True),
 		(400, {"error": {"public_message": "unable to validate api key"}}, False),  # NRS bad key
 		(200, "<html>NRS Merchant Buyer Solution</html>", False),  # the portal host
+		(404, {"code": 404, "message": "No route found for this path."}, False),  # api.firsmbs.com
 		(401, {"message": "x"}, False),
 		(403, {"message": "x"}, False),
 		(503, {"message": "x"}, False),

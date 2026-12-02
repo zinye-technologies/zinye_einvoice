@@ -317,6 +317,10 @@ def auth_check_result(status, body):
 	text = json.dumps(body).lower()
 	if status in (401, 403) or "api key" in text or "api secret" in text or "unauthori" in text:
 		return False, _("NRS refused the API key or secret (HTTP {0}): {1}").format(status, text[:300])
+	if "no route" in text:
+		return False, _(
+			"HTTP {0}: this Base URL does not serve the NRS e-invoice API (no route for /api/v1/invoice/...)."
+		).format(status)
 	if status >= 500:
 		return False, _("NRS is not answering (HTTP {0}). Try again later.").format(status)
 	if status in (200, 404) or 400 <= status < 500:
