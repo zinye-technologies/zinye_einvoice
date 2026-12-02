@@ -111,6 +111,7 @@ class NgProfile(BaseProfile):
 	currency = "NGN"
 	currency_decimals = 2
 	endpoint_scheme = None  # not Peppol
+	tax_id_label = "TIN"
 
 	invoice_type_codes = INVOICE_TYPE_CODES
 

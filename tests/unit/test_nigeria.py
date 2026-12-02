@@ -563,3 +563,30 @@ def test_country_fixture_is_consistent():
 		"custom_lga",
 		"custom_rc_number",
 	} <= fieldnames
+
+
+# ---------------------------------------------------------------- settings form
+def test_nrs_provider_fills_auth_type_and_sandbox_url(monkeypatch):
+	from zinye_einvoice.core import registry
+
+	monkeypatch.setattr(registry, "country_code_of", lambda company: "NG")
+	monkeypatch.setattr(
+		registry,
+		"_providers",
+		lambda: {
+			"NG": {"NRS MBS (direct)": "zinye_einvoice.countries.ng.providers.nrs_mbs.adapter.NrsMbsAdapter"}
+		},
+	)
+	monkeypatch.setattr(registry.frappe, "get_attr", lambda path: NrsMbsAdapter, raising=False)
+
+	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Sandbox") == {
+		"auth_type": "api_key",
+		"base_url": "https://sandbox.einvoice.nrs.gov.ng",
+	}
+	assert registry.get_provider_defaults("Zinye", "NRS MBS (direct)", "Production")["base_url"] is None
+	assert registry.get_provider_defaults("Zinye", "Unknown", "Sandbox") == {}
+
+
+def test_nigeria_labels_say_tin_and_hide_peppol(ng):
+	labels = ng.ui_labels()
+	assert labels["tax_id_label"] == "TIN" and labels["uses_peppol"] is False

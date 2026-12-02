@@ -1,6 +1,15 @@
 frappe.ui.form.on("E-Invoice Settings", {
     company: function (frm) {
         set_provider_label(frm);
+        apply_provider_defaults(frm);
+    },
+
+    provider: function (frm) {
+        apply_provider_defaults(frm);
+    },
+
+    custom_environment: function (frm) {
+        apply_provider_defaults(frm);
     },
 
     refresh: function (frm) {
@@ -115,8 +124,42 @@ function set_provider_label(frm) {
     frappe
         .xcall("zinye_einvoice.core.registry.get_ui_labels", { company: frm.doc.company })
         .then((labels) => {
-            if (labels && labels.provider_label) {
+            if (!labels) {
+                return;
+            }
+            if (labels.provider_label) {
                 frm.set_df_property("provider", "label", __(labels.provider_label));
+            }
+            if (labels.tax_id_label) {
+                frm.set_df_property("trn", "label", __(labels.tax_id_label));
+            }
+            if (labels.uses_peppol === false) {
+                frm.set_df_property("participant_id", "hidden", 1);
+            }
+        });
+}
+
+// The provider decides the Auth Type (which shows the right credential
+// fields) and, where its adapter knows it, the Base URL for the Environment.
+function apply_provider_defaults(frm) {
+    if (!frm.doc.company || !frm.doc.provider) {
+        return;
+    }
+    frappe
+        .xcall("zinye_einvoice.core.registry.get_provider_defaults", {
+            company: frm.doc.company,
+            provider: frm.doc.provider,
+            environment: frm.doc.custom_environment,
+        })
+        .then((defaults) => {
+            if (!defaults) {
+                return;
+            }
+            if (defaults.auth_type && frm.doc.auth_type !== defaults.auth_type) {
+                frm.set_value("auth_type", defaults.auth_type);
+            }
+            if (defaults.base_url && !frm.doc.base_url) {
+                frm.set_value("base_url", defaults.base_url);
             }
         });
 }

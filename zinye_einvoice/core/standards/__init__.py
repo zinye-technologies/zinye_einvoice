@@ -40,6 +40,7 @@ class BaseProfile:
 	currency = None  # ISO 4217; None means "use the invoice currency"
 	currency_decimals = 2
 	endpoint_scheme = None  # Peppol participant identifier scheme (ICD), e.g. "0235"
+	tax_id_label = "TRN"  # what the company tax number is called on E-Invoice Settings
 	process_billing = {"profile_id": "urn:peppol:bis:billing", "customization_id": None}
 	process_self_billing = {"profile_id": "urn:peppol:bis:selfbilling", "customization_id": None}
 	invoice_type_codes = {
@@ -177,4 +178,6 @@ class BaseProfile:
 			"authority_name": self.authority_name,
 			"provider_label": self.provider_label,
 			"provider_short": self.provider_short,
+			"tax_id_label": self.tax_id_label,
+			"uses_peppol": bool(self.endpoint_scheme),
 		}

@@ -117,7 +117,7 @@
             "fieldname": "section_identity",
             "fieldtype": "Section Break",
             "label": "Company Identity",
-            "description": "How the provider knows this company. TRN is the company's tax number; Participant ID is its Peppol ID."
+            "description": "How the provider knows this company: its tax number and, where invoices go over Peppol, its Participant ID."
         },
         {
             "fieldname": "trn",
@@ -129,7 +129,7 @@
             "fieldtype": "Column Break"
         },
         {
-            "description": "e.g. 0235:100xxxxxxxxxxx",
+            "description": "Peppol only, e.g. 0235:100xxxxxxxxxxx",
             "fieldname": "participant_id",
             "fieldtype": "Data",
             "label": "Participant ID (Peppol)"
@@ -147,7 +147,7 @@
             "options": "oauth2\napi_key\nbasic\ncertificate"
         },
         {
-            "description": "e.g. https://sb-ae-api.flick.network. Temporary home until this lives in adapter code instead.",
+            "description": "The provider's API address. Filled in for you when the provider publishes one for the chosen Environment.",
             "fieldname": "base_url",
             "fieldtype": "Data",
             "label": "Base URL"
