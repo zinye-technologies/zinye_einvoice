@@ -1,8 +1,10 @@
 name: Unit tests
 
 on:
+  # Every branch: in this repository pull_request events have not been
+  # starting workflows, so branch pushes are what check a PR before merge.
   push:
-    branches: [main, develop]
+    branches: ["**"]
   pull_request:
 
 concurrency:
