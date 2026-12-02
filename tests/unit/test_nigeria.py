@@ -534,11 +534,20 @@ def test_mbs_needs_key_and_secret(api):
 
 
 @pytest.mark.parametrize(
-	"status, ok",
-	[(404, True), (400, True), (200, True), (401, False), (403, False), (503, False)],
+	"status, body, ok",
+	[
+		(404, {"message": "invoice not found"}, True),
+		(400, {"message": "irn not found"}, True),
+		(200, {"data": {}}, True),
+		(400, {"error": {"public_message": "unable to validate api key"}}, False),  # NRS bad key
+		(200, "<html>NRS Merchant Buyer Solution</html>", False),  # the portal host
+		(401, {"message": "x"}, False),
+		(403, {"message": "x"}, False),
+		(503, {"message": "x"}, False),
+	],
 )
-def test_test_auth_checks_only_the_keys(api, status, ok):
-	api.replies = {"/confirm/": [FakeResponse(status, {"message": "x"})]}
+def test_test_auth_checks_only_the_keys(api, status, body, ok):
+	api.replies = {"/confirm/": [FakeResponse(status, body)]}
 	result = api.verify_auth()
 	assert result["status"] == ("success" if ok else "error")
 	assert paths(api) == [("GET", "/api/v1/invoice/confirm/AUTHCHECK-ABCD1234-19700101")]

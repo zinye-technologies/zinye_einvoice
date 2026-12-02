@@ -22,6 +22,8 @@ countries/ng/fixtures): Base URL, API Key / API Secret, NRS Business ID,
 NRS Service ID, NRS Public Key, NRS Certificate.
 """
 
+import json
+
 import frappe
 import requests
 from frappe import _
@@ -243,14 +245,7 @@ class NrsApiAdapter(BaseAdapter):
 		try:
 			config = self.nrs_config()
 			r = self._auth_check(config)
-			if r.status_code in (401, 403):
-				message = _("NRS refused the API key or secret (HTTP {0}): {1}").format(
-					r.status_code, str(_body(r))[:300]
-				)
-			elif r.status_code >= 500:
-				message = _("NRS is not answering (HTTP {0}). Try again later.").format(r.status_code)
-			else:
-				ok, message = True, _("Connected. NRS accepted the API key and secret.")
+			ok, message = auth_check_result(r.status_code, _body(r))
 		except Exception as e:
 			frappe.log_error(frappe.get_traceback(), f"{self.PROVIDER_NAME} Verify Error")
 			message = str(e)
@@ -306,3 +301,24 @@ def parse_crypto_keys(text):
 		k: (data.get(k) or "").strip() for k in ("public_key", "certificate") if isinstance(data.get(k), str)
 	}
 	return out or None
+
+
+def auth_check_result(status, body):
+	"""(ok, message) for the /confirm probe of an IRN that cannot exist.
+
+	Only an NRS JSON answer that is about the IRN (404, or 200/4xx not about
+	the key) means the key and secret were accepted. NRS rejects bad keys with
+	400 "unable to validate api key" (also when no key is sent), and the MBS
+	web portal host answers every path with an HTML page."""
+	if not isinstance(body, dict):
+		return False, _(
+			"HTTP {0} with no NRS API answer. Check Base URL: it must be the NRS API, not the MBS portal."
+		).format(status)
+	text = json.dumps(body).lower()
+	if status in (401, 403) or "api key" in text or "api secret" in text or "unauthori" in text:
+		return False, _("NRS refused the API key or secret (HTTP {0}): {1}").format(status, text[:300])
+	if status >= 500:
+		return False, _("NRS is not answering (HTTP {0}). Try again later.").format(status)
+	if status in (200, 404) or 400 <= status < 500:
+		return True, _("Connected. NRS accepted the API key and secret.")
+	return False, _("Unexpected answer from NRS (HTTP {0}): {1}").format(status, text[:300])
