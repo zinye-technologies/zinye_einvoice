@@ -796,13 +796,13 @@ def _verify_suntech_jwt(token):
 @rate_limit(limit=300, seconds=60)
 def suntech_webhook_listener():
     """Suntech webhook: {event, invoice_id, ...}. The payload is only a
-    pointer (§12.2) - fetch the invoice for the real state."""
-    raw_body = frappe.request.get_data(as_text=True)
-    try:
-        payload = json.loads(raw_body)
-    except Exception:
-        frappe.local.response["http_status_code"] = 400
-        return {"received": False, "error": "invalid JSON"}
+    pointer (§12.2) - fetch the invoice for the real state. The JWT is
+    checked before the body is read; refused calls write nothing to the
+    database (core/webhook_auth.py)."""
+    from zinye_einvoice.core import webhook_auth
+
+    if not webhook_auth.check_body_size():
+        return {"received": False, "error": "body too large"}
 
     # The JWT must NOT come in the Authorization header: Frappe treats any
     # "Authorization: Bearer ..." as its own login token and rejects the
@@ -812,9 +812,16 @@ def suntech_webhook_listener():
     token = auth[7:].strip() if auth.lower().startswith("bearer ") else auth
     settings = _verify_suntech_jwt(token) if token else None
     if not settings:
-        frappe.log_error("Suntech webhook rejected - JWT not verified", "Suntech Webhook Auth Failed")
-        frappe.local.response["http_status_code"] = 401
-        return {"received": False, "error": "signature verification failed"}
+        return webhook_auth.reject("suntech_webhook_listener", "JWT not verified")
+
+    raw_body = frappe.request.get_data(as_text=True)
+    try:
+        payload = json.loads(raw_body)
+    except Exception:
+        frappe.local.response["http_status_code"] = 400
+        return {"received": False, "error": "invalid JSON"}
+    if not isinstance(payload, dict):
+        payload = {}
 
     event = payload.get("event")
     invoice_id = payload.get("invoice_id")
@@ -829,19 +836,19 @@ def suntech_webhook_listener():
 
     reporting_status = adapter.get_status_from_document_status(body)
 
-    frappe.get_doc({
-        "doctype": "E-Invoice Webhook Log",
-        "webhook_response": raw_body,
-        "document_id": invoice_id,
-        "participant_id": payload.get("organization_id"),
-        "event_type": event,
-        "reporting_status": reporting_status,
-        "invoice_number": payload.get("invoice_name"),
-    }).insert(ignore_permissions=True)
+    webhook_auth.log_webhook(
+        settings,
+        webhook_response=raw_body,
+        document_id=invoice_id,
+        participant_id=payload.get("organization_id"),
+        event_type=event,
+        reporting_status=reporting_status,
+        invoice_number=payload.get("invoice_name"),
+    )
 
     if invoice_id:
         for doctype in ("Sales Invoice", "Purchase Invoice"):
-            name = frappe.db.get_value(doctype, {"custom_document_id": invoice_id}, "name")
+            doctype, name = webhook_auth.invoice_for_document(invoice_id, settings.company, (doctype,))
             if name:
                 if reporting_status:
                     frappe.db.set_value(doctype, name, "custom_reporting_status", reporting_status)

@@ -565,15 +565,17 @@ def _ae_settings_rows():
 	return [r.name for r in rows if "//ae" in (r.base_url_override or r.base_url or "")]
 
 
-def _token_matches(token):
-	"""Constant-time compare against every UAE A-Cube row's webhook secret."""
+def _settings_for_token(token):
+	"""The UAE A-Cube row whose webhook secret matches (constant-time), or None."""
 	if not token:
-		return False
+		return None
+	match = None
 	for name in _ae_settings_rows():
-		secret = _secret_of(frappe.get_doc("E-Invoice Settings", name))
-		if secret and hmac.compare_digest(secret, token):
-			return True
-	return False
+		settings = frappe.get_doc("E-Invoice Settings", name)
+		secret = _secret_of(settings)
+		if secret and hmac.compare_digest(str(secret), str(token)) and match is None:
+			match = settings
+	return match
 
 
 def _document_id_of(data):
@@ -593,32 +595,38 @@ def _document_id_of(data):
 def acube_webhook_listener():
 	"""A-Cube calls this for document.delivered and document.received.
 	The shared secret arrives in the X-Acube-Token header; anything without
-	it is logged and refused. Work is queued so A-Cube gets 200 fast."""
+	it is refused without a database write (see core/webhook_auth.py). Work
+	is queued so A-Cube gets 200 fast, and is limited to the matched row."""
+	from zinye_einvoice.core import webhook_auth
+
+	if not webhook_auth.check_body_size():
+		return {"acknowledged": False}
+	settings = _settings_for_token(frappe.get_request_header(WEBHOOK_AUTH_HEADER))
+	if not settings:
+		return webhook_auth.reject("acube_ae_webhook_listener", "missing or wrong X-Acube-Token")
+
 	raw = frappe.request.get_data(as_text=True) or ""
 	try:
 		data = json.loads(raw) if raw else {}
 	except Exception:
 		data = {}
+	if not isinstance(data, dict):
+		data = {}
 
-	authorised = _token_matches(frappe.get_request_header(WEBHOOK_AUTH_HEADER))
 	event = data.get("eventType") or data.get("event") or ""
 	document_id = _document_id_of(data)
 
 	try:
-		frappe.get_doc({
-			"doctype": "E-Invoice Webhook Log",
-			"webhook_response": raw,
-			"document_id": document_id,
-			"event_type": event,
-			"status": "accepted" if authorised else "rejected: bad token",
-		}).insert(ignore_permissions=True)
+		webhook_auth.log_webhook(
+			settings,
+			webhook_response=raw,
+			document_id=document_id,
+			event_type=event,
+			status="accepted",
+		)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "A-Cube UAE Webhook Log Error")
-
-	if not authorised:
-		frappe.local.response.http_status_code = 401
-		return {"acknowledged": False}
 
 	if document_id and event in WEBHOOK_EVENTS:
 		frappe.enqueue(
@@ -627,43 +635,46 @@ def acube_webhook_listener():
 			event=event,
 			document_id=document_id,
 			data=data,
+			settings_name=settings.name,
 		)
 	return {"acknowledged": True}
 
 
-def process_webhook(event, document_id, data):
+def process_webhook(event, document_id, data, settings_name=None):
 	try:
+		settings = frappe.get_doc("E-Invoice Settings", settings_name) if settings_name else None
 		if event == "document.delivered":
-			_refresh_outgoing(document_id)
+			_refresh_outgoing(document_id, settings)
 		elif event == "document.received":
-			_import_incoming_document(document_id, data)
+			_import_incoming_document(document_id, data, settings)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	except Exception:
 		frappe.db.rollback()
 		frappe.log_error(frappe.get_traceback(), f"A-Cube UAE Webhook Processing Error - {event}")
 
 
-def _refresh_outgoing(document_id):
-	"""Re-read the status from A-Cube rather than trusting the webhook body."""
+def _refresh_outgoing(document_id, settings=None):
+	"""Re-read the status from A-Cube rather than trusting the webhook body,
+	for an invoice of the matched row's company."""
 	from zinye_einvoice.core.status_sync import refresh_invoice_status
+	from zinye_einvoice.core.webhook_auth import invoice_for_document
 
-	for doctype in ("Sales Invoice", "Purchase Invoice"):
-		name = frappe.db.get_value(doctype, {"custom_document_id": document_id}, "name")
-		if name:
-			refresh_invoice_status(doctype, name)
+	doctype, name = invoice_for_document(document_id, settings.company if settings else None)
+	if name:
+		refresh_invoice_status(doctype, name)
 
 
-def _import_incoming_document(document_id, data):
+def _import_incoming_document(document_id, data, settings=None):
+	"""From a webhook, only the matched row's A-Cube account is asked."""
 	if frappe.db.exists("E-Invoice Incoming Invoice", {"document_id": document_id}):
 		return
 
 	document_type = data.get("documentType") or data.get("document_type")
 	xml = None
-	for row in _ae_settings_rows():
+	candidates = [settings] if settings else [frappe.get_doc("E-Invoice Settings", r) for r in _ae_settings_rows()]
+	for row_settings in candidates:
 		try:
-			xml = ACubeAdapter(frappe.get_doc("E-Invoice Settings", row)).fetch_incoming_xml(
-				document_id, document_type
-			)
+			xml = ACubeAdapter(row_settings).fetch_incoming_xml(document_id, document_type)
 			break
 		except Exception:
 			continue  # not this account's document

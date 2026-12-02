@@ -1,6 +1,8 @@
 """Shared helper for reading E-Invoice Settings."""
 
 import json
+import re
+
 import frappe
 from frappe import _
 
@@ -12,6 +14,9 @@ _SENSITIVE_KEYS = {
 	"api_key", "apikey", "password", "private_key", "authorization",
 	"certificate_passphrase",
 }
+
+
+_URL_KEY = re.compile(r"([?&]key=)[^&\s\"']+")
 
 
 def get_submission_settings_name(company):
@@ -66,6 +71,9 @@ def _redact(value):
 		}
 	if isinstance(value, list):
 		return [_redact(v) for v in value]
+	if isinstance(value, str):
+		# listener URLs carry the row's webhook key (core/webhook_auth.py)
+		return _URL_KEY.sub(r"\1***redacted***", value)
 	return value
 
 

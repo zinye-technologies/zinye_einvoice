@@ -62,7 +62,12 @@ class Doc:
 
 
 class StoredDoc(_dict):
-	"""A document from the store: also has db_set, like a real Document."""
+	"""A document from the store: also has db_set and get_password, like a
+	real Document. Password values are given as ``<field>`` in the store;
+	the field itself reads as asterisks, as when Frappe loads a document."""
+
+	def get_password(self, fieldname, raise_exception=True):
+		return self.get(f"_password_{fieldname}")
 
 	def db_set(self, fieldname, value=None, update_modified=True, **kwargs):
 		sys.modules["frappe"].db.set_value(self.doctype, self.name, fieldname, value)
@@ -73,11 +78,17 @@ class Store:
 
 	def __init__(self):
 		self.docs = {}
+		self.inserted = {}
 
 	def reset(self):
 		self.docs.clear()
+		self.inserted.clear()
 
-	def add(self, doctype, name, **fields):
+	def add(self, doctype, name, passwords=None, **fields):
+		"""passwords: {fieldname: value} for Password fields (see StoredDoc)."""
+		for fieldname, value in (passwords or {}).items():
+			fields[f"_password_{fieldname}"] = value
+			fields[fieldname] = "*" * len(value) if value else None
 		doc = StoredDoc(doctype=doctype, name=name, **fields)
 		self.docs[(doctype, name)] = doc
 		return doc
@@ -204,9 +215,35 @@ def _throw(msg, exc=ValidationError, title=None, **kwargs):
 	raise exc(msg)
 
 
+class NewDoc(_dict):
+	"""frappe.get_doc({...}) result: insert() files it in the store."""
+
+	def insert(self, ignore_permissions=False, **kwargs):
+		inserted = store.inserted.setdefault(self.doctype, [])
+		self.name = self.get("name") or f"{self.doctype}-{len(inserted) + 1}"
+		inserted.append(self)
+		store.docs[(self.doctype, self.name)] = StoredDoc(self)
+		return self
+
+	def db_set(self, fieldname, value=None, **kwargs):
+		self[fieldname] = value
+
+
+class Request:
+	"""frappe.request: body, headers, content length."""
+
+	def __init__(self, body=b"", headers=None):
+		self.body = body if isinstance(body, bytes) else body.encode()
+		self.headers = dict(headers or {})
+		self.content_length = len(self.body)
+
+	def get_data(self, as_text=False):
+		return self.body.decode() if as_text else self.body
+
+
 def _get_doc(doctype, name=None):
 	if isinstance(doctype, dict):
-		return _dict(doctype)
+		return NewDoc(doctype)
 	doc = store.docs.get((doctype, name))
 	if doc is None:
 		raise ValidationError(f"{doctype} {name} not found")
@@ -255,6 +292,12 @@ def build_module():
 	frappe.log_error = lambda message=None, title=None, **k: calls.errors.append((title, message))
 	frappe.get_traceback = lambda *a, **k: "Traceback (fake)"
 	frappe.publish_realtime = lambda *a, **k: calls.realtime.append((a, k))
+	frappe.form_dict = _dict()
+	frappe.request = Request()
+	frappe.get_request_header = lambda key, default=None: frappe.request.headers.get(key, default)
+	frappe.local.response = _dict()
+	frappe.generate_hash = lambda txt=None, length=56: ("h" * length)
+	frappe.scrub = lambda text: (text or "").replace(" ", "_").lower()
 
 	utils = types.ModuleType("frappe.utils")
 	utils.strip_html = lambda text: re.sub(r"<[^>]+>", "", text or "")
@@ -266,7 +309,27 @@ def build_module():
 	utils.add_to_date = lambda date, days=0, hours=0, minutes=0, seconds=0, **k: (
 		date + datetime.timedelta(days=days, hours=hours, minutes=minutes, seconds=seconds)
 	)
+	utils.getdate = lambda value=None: (
+		datetime.date.fromisoformat(str(value)[:10]) if value else NOW.date()
+	)
+	utils.get_time = lambda value: datetime.time.fromisoformat(str(value))
+	utils.get_datetime = lambda value=None: (
+		datetime.datetime.fromisoformat(str(value)) if value else NOW
+	)
+	utils.get_url = lambda path="": "https://tenant.example.com" + (path or "")
+	utils.__path__ = []
 	frappe.utils = utils
+
+	file_manager = types.ModuleType("frappe.utils.file_manager")
+	file_manager.save_file = lambda fname, content, dt, dn, is_private=0, **k: _dict(
+		file_url=f"/private/files/{fname}"
+	)
+	rate_limiter = types.ModuleType("frappe.rate_limiter")
+	rate_limiter.rate_limit = lambda *a, **k: (lambda fn: fn)
+	frappe._extra_modules = {
+		"frappe.utils.file_manager": file_manager,
+		"frappe.rate_limiter": rate_limiter,
+	}
 
 	return frappe, utils
 
@@ -282,6 +345,9 @@ def reset():
 		frappe.flags.clear()
 		frappe.conf.clear()
 		frappe.local.message_log.clear()
+		frappe.local.response = _dict()
+		frappe.form_dict = _dict()
+		frappe.request = Request()
 
 
 def install():
@@ -291,3 +357,4 @@ def install():
 	frappe._is_fake = True
 	sys.modules["frappe"] = frappe
 	sys.modules["frappe.utils"] = utils
+	sys.modules.update(frappe._extra_modules)

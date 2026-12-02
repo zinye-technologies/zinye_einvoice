@@ -36,6 +36,7 @@ from zinye_einvoice.core.base import BaseAdapter
 from zinye_einvoice.countries.ae.providers.kgrn.kgrn_json import build_kgrn_payload
 
 PROVIDER = "KGRN Chartered Accountants"
+LISTENER_PATH = "/api/method/zinye_einvoice.countries.ae.providers.kgrn.adapter.kgrn_ap_listener"
 UAT_URL = "https://uat.kgrnaudit.com"
 LIVE_URL = "https://live.kgrnaudit.com"
 TIMEOUT = 60
@@ -241,9 +242,9 @@ class KgrnAdapter(BaseAdapter):
 
 	# ---------------------------------------------------------- AP push (KGRN configures it)
 	def get_webhook_listener_url(self):
-		return frappe.utils.get_url(
-			"/api/method/zinye_einvoice.countries.ae.providers.kgrn.adapter.kgrn_ap_listener"
-		)
+		from zinye_einvoice.core.webhook_auth import listener_url
+
+		return listener_url(LISTENER_PATH, self.settings)
 
 	def register_webhook(self):
 		"""KGRN has no subscribe API: their onboarding team sets the endpoint.
@@ -255,7 +256,10 @@ class KgrnAdapter(BaseAdapter):
 		return {
 			"message": "Send these to KGRN (AP inbound to ERP, API v2 payload).",
 			"endpoint": self.settings.webhook_url,
-			"authentication": "Bearer token = the Webhook Secret on this settings row",
+			"authentication": (
+				"None needed: the endpoint URL carries this row's key. Do not configure an "
+				"Authorization: Bearer header - Frappe treats it as its own login and refuses the call."
+			),
 		}
 
 	def get_subscription(self):
@@ -353,29 +357,45 @@ def _kgrn_rows():
 
 
 # ============================================================== AP push listener
-def _bearer_matches(header):
+def _settings_for_bearer(header):
+	"""The KGRN row whose webhook secret matches the Bearer token (constant-time), or None."""
 	token = (header or "").removeprefix("Bearer ").strip()
 	if not token:
-		return False
+		return None
+	match = None
 	for name in _kgrn_rows():
-		secret = _secret_of(frappe.get_doc("E-Invoice Settings", name))
-		if secret and hmac.compare_digest(secret, token):
-			return True
-	return False
+		settings = frappe.get_doc("E-Invoice Settings", name)
+		secret = _secret_of(settings)
+		if secret and hmac.compare_digest(str(secret), str(token)) and match is None:
+			match = settings
+	return match
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @rate_limit(limit=300, seconds=60)
 def kgrn_ap_listener():
 	"""KGRN posts each received supplier invoice here (AP v2: body = invoice,
-	metadata in X-KGRN-* headers). Answer 2xx or KGRN records a failure."""
+	metadata in X-KGRN-* headers). Answer 2xx or KGRN records a failure.
+	Calls without the row's listener key are refused without a database
+	write (see core/webhook_auth.py)."""
+	from zinye_einvoice.core import webhook_auth
+
+	if not webhook_auth.check_body_size():
+		return {"acknowledged": False}
+	header = frappe.get_request_header
+	# The key in the URL is the working route: Frappe answers 401 to any
+	# "Authorization: Bearer" it does not know before this function runs.
+	# The Bearer check stays for setups where the header does get through.
+	settings = webhook_auth.settings_for_url_key(PROVIDER) or _settings_for_bearer(header("Authorization"))
+	if not settings:
+		return webhook_auth.reject("kgrn_ap_listener", "missing or wrong listener key")
+
 	raw = frappe.request.get_data(as_text=True) or ""
 	try:
 		body = json.loads(raw) if raw else {}
 	except Exception:
 		body = {}
 
-	header = frappe.get_request_header
 	event = header("X-KGRN-Event") or ""
 	meta = {
 		"event": event,
@@ -384,26 +404,22 @@ def kgrn_ap_listener():
 		"received_at": header("X-KGRN-Received-At"),
 		"doc_type": header("X-KGRN-Doc-Type"),
 		"entity_trn": header("X-KGRN-Entity-Trn"),
+		"settings": settings.name,
 	}
-	authorised = _bearer_matches(header("Authorization"))
 
 	try:
-		frappe.get_doc({
-			"doctype": "E-Invoice Webhook Log",
-			"webhook_response": raw,
-			"document_id": meta["record_id"],
-			"participant_id": header("X-KGRN-Receiver-Id"),
-			"invoice_number": body.get("InvoiceID") if isinstance(body, dict) else None,
-			"event_type": event,
-			"status": "accepted" if authorised else "rejected: bad token",
-		}).insert(ignore_permissions=True)
+		webhook_auth.log_webhook(
+			settings,
+			webhook_response=raw,
+			document_id=meta["record_id"],
+			participant_id=header("X-KGRN-Receiver-Id"),
+			invoice_number=body.get("InvoiceID") if isinstance(body, dict) else None,
+			event_type=event,
+			status="accepted",
+		)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "KGRN Webhook Log Error")
-
-	if not authorised:
-		frappe.local.response.http_status_code = 401
-		return {"acknowledged": False}
 
 	if event in AP_EVENTS and isinstance(body, dict) and body.get("InvoiceLine") is not None:
 		try:

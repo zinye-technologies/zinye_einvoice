@@ -1185,15 +1185,20 @@ def _verify_marmin_webhook_signature(raw_body, received_signature, webhook_secre
 def marmin_webhook_listener():
     """Listener for Marmin's webhook events - the URL
     get_webhook_listener_url() above hands you to paste into the Marmin
-    Web Application's Developer Dashboard > Webhooks config screen."""
+    Web Application's Developer Dashboard > Webhooks config screen.
+    Refused calls write nothing to the database (core/webhook_auth.py)."""
+    from zinye_einvoice.core import webhook_auth
+
+    if not webhook_auth.check_body_size():
+        return {"received": False, "error": "body too large"}
     raw_body = frappe.request.get_data()  # raw bytes - see the signature note above
 
     try:
         payload = json.loads(raw_body)
     except Exception:
-        frappe.log_error(frappe.get_traceback(), "Marmin Webhook Invalid JSON")
-        frappe.local.response["http_status_code"] = 400
-        return {"received": False, "error": "invalid JSON"}
+        return webhook_auth.reject("marmin_webhook_listener", "invalid JSON", status=400)
+    if not isinstance(payload, dict):
+        return webhook_auth.reject("marmin_webhook_listener", "body is not a JSON object", status=400)
 
     profile_id = payload.get("profile_id")
     resource_id = payload.get("resource_id")
@@ -1206,35 +1211,26 @@ def marmin_webhook_listener():
         "name",
     )
     if not settings_name:
-        frappe.log_error(
-            f"No E-Invoice Settings row found for Marmin profile_id "
-            f"{profile_id} (webhook_event_id {webhook_event_id})",
-            "Marmin Webhook Unknown Profile",
-        )
-        frappe.local.response["http_status_code"] = 404
-        return {"received": False, "error": "unknown profile_id"}
+        return webhook_auth.reject("marmin_webhook_listener", "unknown profile_id", status=404)
 
     settings = frappe.get_doc("E-Invoice Settings", settings_name)
     webhook_secret = settings.get_password("webhook_secret")
     received_signature = frappe.request.headers.get(MARMIN_WEBHOOK_SIGNATURE_HEADER)
 
     if not _verify_marmin_webhook_signature(raw_body, received_signature, webhook_secret):
-        
-        frappe.log_error(
-            f"Signature check failed for Marmin webhook_event_id "
-            f"{webhook_event_id} (profile_id {profile_id}) - header "
-            f"checked: {MARMIN_WEBHOOK_SIGNATURE_HEADER}",
-            "Marmin Webhook Signature Mismatch",
+        return webhook_auth.reject(
+            "marmin_webhook_listener",
+            f"signature mismatch (header {MARMIN_WEBHOOK_SIGNATURE_HEADER}, "
+            f"webhook_event_id {webhook_event_id}, profile_id {profile_id})",
         )
-        frappe.local.response["http_status_code"] = 401
-        return {"received": False, "error": "signature verification failed"}
 
-    
+    # only this row's company: one company's Marmin profile cannot touch another's invoices
+    invoice_filters = {"custom_document_id": resource_id, "company": settings.company}
     sales_invoice_row = frappe.db.get_value(
-        "Sales Invoice", {"custom_document_id": resource_id}, ["name", "is_return"], as_dict=True
+        "Sales Invoice", invoice_filters, ["name", "is_return"], as_dict=True
     )
     purchase_invoice_row = frappe.db.get_value(
-        "Purchase Invoice", {"custom_document_id": resource_id}, ["name", "is_return"], as_dict=True
+        "Purchase Invoice", invoice_filters, ["name", "is_return"], as_dict=True
     )
     purchase_invoice_name = purchase_invoice_row.name if purchase_invoice_row else None
 
@@ -1263,16 +1259,14 @@ def marmin_webhook_listener():
     except Exception:
         frappe.log_error(frappe.get_traceback(), "Marmin Webhook Status Refetch Error")
 
-    frappe.get_doc(
-        {
-            "doctype": "E-Invoice Webhook Log",
-            "webhook_response": raw_body.decode("utf-8", errors="replace"),
-            "document_id": resource_id,
-            "participant_id": profile_id,
-            "event_type": event_type,
-            "reporting_status": reporting_status,
-        }
-    ).insert(ignore_permissions=True)
+    webhook_auth.log_webhook(
+        settings,
+        webhook_response=raw_body,
+        document_id=resource_id,
+        participant_id=profile_id,
+        event_type=event_type,
+        reporting_status=reporting_status,
+    )
 
     if resource_id and reporting_status:
         if sales_invoice_row:

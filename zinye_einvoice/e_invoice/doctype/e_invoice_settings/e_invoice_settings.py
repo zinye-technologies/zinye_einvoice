@@ -18,6 +18,7 @@ class EInvoiceSettings(Document):
 		self.check_auth_fields()
 		self.enforce_single_enabled_environment()
 		self.enforce_single_submission_row()
+		self.ensure_webhook_listener_key()
 		self.set_webhook_url()
 		self.check_certificate_private()
 
@@ -123,6 +124,14 @@ class EInvoiceSettings(Document):
 				),
 				alert=True,
 			)
+
+	def ensure_webhook_listener_key(self):
+		"""Each row gets its own random key for the listener URL (see
+		core/webhook_auth.py). Kept across saves; blank it to rotate."""
+		if not self.webhook_listener_key:
+			from zinye_einvoice.core.webhook_auth import new_listener_key
+
+			self.webhook_listener_key = new_listener_key()
 
 	def set_webhook_url(self):
 		"""Fills Webhook URL with whichever provider this row actually is'

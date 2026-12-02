@@ -6,6 +6,7 @@ import requests
 from frappe import _
 from frappe.utils import now_datetime
 from zinye_einvoice.core.base import BaseAdapter
+from zinye_einvoice.core.webhook_auth import listener_url
 from zinye_einvoice.countries.ae.providers.flick import purchase_json, sales_json
 from frappe.rate_limiter import rate_limit
 
@@ -56,6 +57,8 @@ def to_flick_sandbox_schema(doc_json):
 
     return d
 
+
+PROVIDER_NAME = "Flick Network L.L.C"
 
 
 class FlickAdapter(BaseAdapter):
@@ -494,8 +497,9 @@ class FlickAdapter(BaseAdapter):
         e_invoice_settings.py's set_webhook_url() to fill in the
         Webhook URL field without that shared file needing to know Flick's
         URL itself."""
-        return frappe.utils.get_url(
-            "/api/method/zinye_einvoice.countries.ae.providers.flick.adapter.flick_webhook_listener"
+        return listener_url(
+            "/api/method/zinye_einvoice.countries.ae.providers.flick.adapter.flick_webhook_listener",
+            self.settings,
         )
 
     def register_webhook(self):
@@ -695,42 +699,51 @@ class FlickAdapter(BaseAdapter):
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 @rate_limit(limit=300, seconds=60)
 def flick_webhook_listener():
-    """Flick webhook. The body is only a pointer: the real status is
-    fetched from Flick, never taken from the request."""
+    """Flick webhook. Flick does not document a signature, so the call must
+    carry the row's listener key (?key=, added to the URL we register). The
+    body is only a pointer: the real status is fetched from Flick, and only
+    for an invoice of the matched row's company."""
+    from zinye_einvoice.core import webhook_auth
+
+    if not webhook_auth.check_body_size():
+        return {"acknowledged": False, "processed": False}
+    settings = webhook_auth.settings_for_url_key(PROVIDER_NAME)
+    if not settings:
+        return webhook_auth.reject("flick_webhook_listener", "missing or wrong listener key")
+
     raw_data = frappe.request.get_data(as_text=True)
     try:
         data = json.loads(raw_data)
     except ValueError:
         frappe.local.response.http_status_code = 400
         return {"acknowledged": False, "processed": False}
+    if not isinstance(data, dict):
+        data = {}
 
-    doc_data = data.get("data") or {}
+    doc_data = data.get("data") if isinstance(data.get("data"), dict) else {}
     document_id = doc_data.get("document_id")
 
     try:
-        frappe.get_doc({
-            "doctype": "E-Invoice Webhook Log",
-            "webhook_response": raw_data,
-            "document_id": document_id,
-            "participant_id": data.get("participant_id"),
-            "event_type": data.get("event"),
-            "reporting_status": doc_data.get("reporting_status"),
-            "exchange_status": doc_data.get("exchange_status"),
-            "invoice_number": doc_data.get("document_identifier"),
-            "status": doc_data.get("status"),
-        }).insert(ignore_permissions=True)
+        webhook_auth.log_webhook(
+            settings,
+            webhook_response=raw_data,
+            document_id=document_id,
+            participant_id=data.get("participant_id"),
+            event_type=data.get("event"),
+            reporting_status=doc_data.get("reporting_status"),
+            exchange_status=doc_data.get("exchange_status"),
+            invoice_number=doc_data.get("document_identifier"),
+            status=doc_data.get("status"),
+        )
 
-        if document_id:
-            for doctype in ("Sales Invoice", "Purchase Invoice"):
-                name = frappe.db.get_value(doctype, {"custom_document_id": document_id}, "name")
-                if name:
-                    frappe.enqueue(
-                        "zinye_einvoice.core.status_sync.refresh_invoice_status",
-                        doctype=doctype,
-                        invoice_name=name,
-                        enqueue_after_commit=True,
-                    )
-                    break
+        doctype, name = webhook_auth.invoice_for_document(document_id, settings.company)
+        if name:
+            frappe.enqueue(
+                "zinye_einvoice.core.status_sync.refresh_invoice_status",
+                doctype=doctype,
+                invoice_name=name,
+                enqueue_after_commit=True,
+            )
 
         return {"acknowledged": True, "processed": True}
 
