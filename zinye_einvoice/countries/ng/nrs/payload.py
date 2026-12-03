@@ -20,8 +20,8 @@ from collections import OrderedDict
 
 import frappe
 
-from zinye_einvoice.core.standards.ubl.builder import _line_tax
 from zinye_einvoice.countries.ng.nrs import codes as nrs_codes
+from zinye_einvoice.countries.ng.nrs.vat import line_tax
 
 
 # ---------------------------------------------------------------- small helpers
@@ -178,7 +178,7 @@ def build_invoice(doc, profile, irn, business_id, supplier=None, customer=None):
 	line_total = dec(0)
 	lines = []
 	for item in doc.items:
-		category, rate = _line_tax(doc, item, profile)
+		category, rate = line_tax(doc, item, profile)
 		net = rounded(item.net_amount if item.get("net_amount") is not None else item.amount)
 		line_total += net
 		buckets[(category, rate)] = buckets.get((category, rate), dec(0)) + net
