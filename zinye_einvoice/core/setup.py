@@ -91,6 +91,8 @@ def sync_country_fields(countries=None):
 			fields.setdefault(dt, []).append(entry)
 		if fields:
 			create_custom_fields(fields, update=True)
+		# anything else the country brings (e.g. Nigeria's print format)
+		profile.install()
 	frappe.clear_cache()
 
 
