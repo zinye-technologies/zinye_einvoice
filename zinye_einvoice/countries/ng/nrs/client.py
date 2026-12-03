@@ -170,6 +170,49 @@ class NrsApiAdapter(BaseAdapter):
 		except Exception:
 			frappe.log_error(frappe.get_traceback(), f"NRS QR Error - {doc.name}")
 
+	# ---------------------------------------------------------- after signing
+	def transmit(self, doc, irn):
+		"""Ask NRS to deliver the signed invoice to the buyer. The invoice is
+		already cleared, so a failure never un-clears it; Transmit to Buyer on
+		the form retries. Returns (ok, message).
+
+		NRS answers 403 "user does not have access to this resource" when the
+		API key may not transmit (seen in the sandbox with a self-integrating
+		taxpayer's MBS keys): that is not logged as an error."""
+		if doc.get("custom_nrs_transmitted"):
+			return True, _("Already sent to the buyer.")
+		try:
+			r = self._request("POST", nrs_codes.TRANSMIT_PATH.format(irn=irn))
+		except Exception:
+			frappe.log_error(frappe.get_traceback(), f"NRS Transmit Error - {doc.name}")
+			return False, _("NRS could not be reached. See the Error Log (NRS Transmit Error).")
+		if r.status_code == 403:
+			return False, _(
+				"NRS does not let this API key transmit invoices to buyers (HTTP 403). "
+				"Transmission needs an access point, or that permission from NRS."
+			)
+		if not r.ok:
+			frappe.log_error(
+				f"HTTP {r.status_code}: {json.dumps(_body(r), default=str)[:2000]}",
+				f"NRS Transmit Error - {doc.name}",
+			)
+			return False, _("NRS refused the transmit (HTTP {0}). See the Error Log.").format(r.status_code)
+		frappe.db.set_value(doc.doctype, doc.name, "custom_nrs_transmitted", 1, update_modified=False)
+		doc.custom_nrs_transmitted = 1
+		return True, _("Sent to the buyer through NRS.")
+
+	def update_payment_status(self, irn, status, reference=None, amount=None):
+		"""PATCH the invoice's payment status at NRS. Returns (http status, body)."""
+		if status not in nrs_codes.PAYMENT_UPDATE_STATUSES:
+			frappe.throw(_("Unknown NRS payment status {0}.").format(status))
+		body = {"payment_status": status}
+		if reference:
+			body["reference"] = reference
+		if status == nrs_codes.PAYMENT_PARTIAL:
+			body["amount"] = float(amount or 0)
+		r = self._request("PATCH", nrs_codes.UPDATE_PATH.format(irn=irn), json=body)
+		return r.status_code, _body(r)
+
 	# ---------------------------------------------------------- send
 	def confirm(self, irn):
 		"""(http status, body) of NRS's confirm call for an IRN."""
@@ -199,6 +242,7 @@ class NrsApiAdapter(BaseAdapter):
 			if done is not None:
 				if done[0] == 200:
 					self.store_qr(doc, irn, config)
+					self.transmit(doc, irn)
 				return done
 
 		payload = json_data or build_invoice(doc, self.profile, irn, config["business_id"])
@@ -211,12 +255,14 @@ class NrsApiAdapter(BaseAdapter):
 		r = self._request("POST", nrs_codes.SIGN_PATH, json=payload)
 		if r.status_code in (200, 201):
 			self.store_qr(doc, irn, config)
+			self.transmit(doc, irn)
 			return 201, {"irn": irn, "signed": True, "response": _body(r)}
 		if r.status_code == 409:
 			# Duplicate IRN: an earlier sign went through after all.
 			done = self._already_signed(irn)
 			if done is not None and done[0] == 200:
 				self.store_qr(doc, irn, config)
+				self.transmit(doc, irn)
 				return done
 		return r.status_code, {"step": "sign", "irn": irn, "response": _body(r)}
 
@@ -295,6 +341,31 @@ def regenerate_qr(invoice_name: str):
 	payload = encrypt_qr_payload(irn, config["certificate"], config["public_key"])
 	frappe.db.set_value("Sales Invoice", doc.name, "custom_nrs_qr_data", payload, update_modified=False)
 	return {"irn": irn}
+
+
+@frappe.whitelist(methods=["POST"])
+def transmit_to_buyer(invoice_name: str):
+	"""Button: (re)send a cleared invoice to the buyer through NRS."""
+	doc, adapter, irn = _cleared_nrs_invoice(invoice_name)
+	ok, message = adapter.transmit(doc, irn)
+	if not ok:
+		frappe.throw(message)
+	return {"irn": irn, "transmitted": True}
+
+
+def _cleared_nrs_invoice(invoice_name):
+	from zinye_einvoice.core.permissions import load_invoice
+	from zinye_einvoice.core.provider_settings import get_active_provider_settings
+	from zinye_einvoice.core.registry import get_adapter
+
+	doc = load_invoice("Sales Invoice", invoice_name, "write")
+	irn = (doc.get("custom_nrs_irn") or "").strip()
+	if not irn or (doc.get("custom_reporting_status") or "").lower() != "reported":
+		frappe.throw(_("{0} is not cleared by NRS yet.").format(doc.name))
+	adapter = get_adapter(get_active_provider_settings(doc.company))
+	if not isinstance(adapter, NrsApiAdapter):
+		frappe.throw(_("{0} is not sent through NRS.").format(doc.name))
+	return doc, adapter, irn
 
 
 # (public key field, certificate field), production then sandbox

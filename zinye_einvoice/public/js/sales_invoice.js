@@ -204,3 +204,42 @@ function toggle_return_against_field(frm) {
         );
     });
 }
+// Nigeria (NRS): after-clearance actions. Shown only on invoices NRS has signed.
+frappe.ui.form.on("Sales Invoice", {
+    refresh(frm) {
+        const cleared =
+            frm.doc.docstatus === 1 &&
+            frm.doc.custom_nrs_irn &&
+            (frm.doc.custom_reporting_status || "").toLowerCase() === "reported";
+        if (!cleared) return;
+
+        const run = (method, message) =>
+            frm.call({
+                method: method,
+                args: { invoice_name: frm.doc.name },
+                freeze: true,
+                callback(r) {
+                    if (!r.exc) {
+                        frappe.show_alert({ message: message, indicator: "green" });
+                        frm.reload_doc();
+                    }
+                },
+            });
+
+        frm.add_custom_button(
+            frm.doc.custom_nrs_transmitted ? __("Transmit to Buyer Again") : __("Transmit to Buyer"),
+            () => run("zinye_einvoice.countries.ng.nrs.client.transmit_to_buyer", __("Sent to the buyer through NRS.")),
+            __("NRS")
+        );
+        frm.add_custom_button(
+            __("Update NRS Payment Status"),
+            () => run("zinye_einvoice.countries.ng.nrs.payments.update_nrs_payment_status", __("NRS payment status updated.")),
+            __("NRS")
+        );
+        frm.add_custom_button(
+            __("Regenerate QR"),
+            () => run("zinye_einvoice.countries.ng.nrs.client.regenerate_qr", __("QR code rebuilt.")),
+            __("NRS")
+        );
+    },
+});

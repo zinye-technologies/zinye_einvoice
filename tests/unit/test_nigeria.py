@@ -436,13 +436,22 @@ def paths(adapter):
 
 
 def test_send_validates_then_signs_and_stores_irn_and_qr(api):
-	api.replies = {"/validate": [FakeResponse(200)], "/sign": [FakeResponse(201, {"code": 201})]}
+	api.replies = {
+		"/validate": [FakeResponse(200)],
+		"/sign": [FakeResponse(201, {"code": 201})],
+		"/transmit/": [FakeResponse(200)],
+	}
 	doc = invoice()
 	status, body = api.submit_invoice(SI, doc)
 
 	irn = "ACCSINV202600001-ABCD1234-20261201"
 	assert (status, body["irn"]) == (201, irn)
-	assert paths(api) == [("POST", "/api/v1/invoice/validate"), ("POST", "/api/v1/invoice/sign")]
+	assert paths(api) == [
+		("POST", "/api/v1/invoice/validate"),
+		("POST", "/api/v1/invoice/sign"),
+		("POST", f"/api/v1/invoice/transmit/{irn}"),  # NRS forwards it to the buyer
+	]
+	assert doc.custom_nrs_transmitted == 1
 	_method, _url, headers, sent = api.calls[1]
 	assert headers["x-api-key"] == "key" and headers["x-api-secret"] == "secret"
 	assert sent["irn"] == irn and api.saved == [sent]
@@ -467,7 +476,11 @@ def test_a_validation_error_is_returned_without_signing(api):
 
 def test_a_retry_does_not_send_again_when_nrs_already_has_the_irn(api):
 	api.replies = {"/confirm/": [FakeResponse(200, {"data": {"status": "Valid"}})]}
-	doc = invoice(custom_nrs_irn="ACCSINV202600001-ABCD1234-20261201", custom_einvoice_attempts=2)
+	doc = invoice(
+		custom_nrs_irn="ACCSINV202600001-ABCD1234-20261201",
+		custom_einvoice_attempts=2,
+		custom_nrs_transmitted=1,
+	)
 	status, body = api.submit_invoice(SI, doc)
 	assert status == 200 and body["already_signed"]
 	assert paths(api) == [("GET", "/api/v1/invoice/confirm/ACCSINV202600001-ABCD1234-20261201")]
@@ -480,11 +493,12 @@ def test_a_retry_sends_when_nrs_does_not_have_the_irn(api):
 		"/confirm/": [FakeResponse(404)],
 		"/validate": [FakeResponse(200)],
 		"/sign": [FakeResponse(201)],
+		"/transmit/": [FakeResponse(200)],
 	}
 	doc = invoice(custom_nrs_irn="ACCSINV202600001-ABCD1234-20261201")
 	status, _body = api.submit_invoice(SI, doc)
 	assert status == 201
-	assert [p for _m, p in paths(api)][1:] == ["/api/v1/invoice/validate", "/api/v1/invoice/sign"]
+	assert [p for _m, p in paths(api)][1:3] == ["/api/v1/invoice/validate", "/api/v1/invoice/sign"]
 
 
 def test_a_retry_passes_on_a_server_error_from_confirm(api):
@@ -710,3 +724,57 @@ def test_print_format_is_installed_with_the_country(monkeypatch):
 	monkeypatch.setattr(print_format, "install", lambda: calls.append(1))
 	NgProfile().install()
 	assert calls == [1]
+
+
+# ---------------------------------------------------------------- transmit, payment status
+def test_a_failed_transmit_keeps_the_invoice_cleared(api):
+	api.replies = {
+		"/validate": [FakeResponse(200)],
+		"/sign": [FakeResponse(201)],
+		"/transmit/": [FakeResponse(502, {"message": "buyer not reachable"})],
+	}
+	doc = invoice()
+	status, body = api.submit_invoice(SI, doc)
+	assert status == 201 and api.parse_submit_response(status, body)["success"]
+	assert not doc.get("custom_nrs_transmitted")
+
+
+def test_payment_status_update_body(api):
+	api.replies = {"/update/": [FakeResponse(200)]}
+	assert api.update_payment_status("IRN-1", "PARTIAL", reference="SINV-1", amount=5000)[0] == 200
+	method, url, _headers, sent = api.calls[0]
+	assert (method, url) == ("PATCH", "https://mbs.test/api/v1/invoice/update/IRN-1")
+	assert sent == {"payment_status": "PARTIAL", "reference": "SINV-1", "amount": 5000.0}
+
+	api.replies = {"/update/": [FakeResponse(200)]}
+	api.update_payment_status("IRN-1", "PAID", reference="SINV-1", amount=10750)
+	assert api.calls[1][3] == {"payment_status": "PAID", "reference": "SINV-1"}
+
+	for refused in ("HALF", "PENDING"):  # NRS refuses PENDING on update
+		with pytest.raises(ValidationError):
+			api.update_payment_status("IRN-1", refused)
+
+
+@pytest.mark.parametrize(
+	"total, outstanding, expected",
+	[
+		(10750, 10750, ("PENDING", 0.0)),
+		(10750, 0, ("PAID", 10750.0)),
+		(10750, 750, ("PARTIAL", 10000.0)),
+		(-10750, -10750, ("PENDING", 0.0)),  # a credit note nobody has refunded
+		(-10750, 0, ("PAID", 10750.0)),
+	],
+)
+def test_payment_status_from_outstanding(total, outstanding, expected):
+	from zinye_einvoice.countries.ng.nrs.payments import status_for
+
+	assert status_for(total, outstanding) == expected
+
+
+def test_transmit_refused_for_the_key_is_not_an_error(api, monkeypatch):
+	# Sandbox, 3 Dec 2026: a self-integrating taxpayer's MBS keys get 403 on /transmit.
+	logged = []
+	monkeypatch.setattr(frappe, "log_error", lambda *a, **k: logged.append(a), raising=False)
+	api.replies = {"/transmit/": [FakeResponse(403, {"error": {"public_message": "access denied"}})]}
+	ok, message = api.transmit(invoice(), "IRN-1")
+	assert not ok and "403" in message and logged == []
