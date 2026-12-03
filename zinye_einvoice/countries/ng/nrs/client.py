@@ -171,6 +171,17 @@ class NrsApiAdapter(BaseAdapter):
 			frappe.log_error(frappe.get_traceback(), f"NRS QR Error - {doc.name}")
 
 	# ---------------------------------------------------------- after signing
+	def record_payment_status(self, doc, status):
+		"""Store the payment status the signed invoice carried (e.g. PAID for a
+		POS sale paid at the till), so the form shows what NRS holds and a
+		later payment sync compares against it."""
+		from zinye_einvoice.countries.ng.nrs.payments import FIELD, _site_sends_to_nrs
+
+		if not status or not _site_sends_to_nrs():
+			return
+		frappe.db.set_value(doc.doctype, doc.name, FIELD, status, update_modified=False)
+		setattr(doc, FIELD, status)
+
 	def transmit(self, doc, irn):
 		"""Ask NRS to deliver the signed invoice to the buyer. The invoice is
 		already cleared, so a failure never un-clears it; Transmit to Buyer on
@@ -255,6 +266,7 @@ class NrsApiAdapter(BaseAdapter):
 		r = self._request("POST", nrs_codes.SIGN_PATH, json=payload)
 		if r.status_code in (200, 201):
 			self.store_qr(doc, irn, config)
+			self.record_payment_status(doc, payload.get("payment_status"))
 			self.transmit(doc, irn)
 			return 201, {"irn": irn, "signed": True, "response": _body(r)}
 		if r.status_code == 409:

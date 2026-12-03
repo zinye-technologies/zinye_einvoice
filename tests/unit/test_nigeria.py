@@ -805,3 +805,33 @@ def test_a_pos_sale_is_sent_paid_and_without_a_buyer(ng):
 	assert body["invoice_kind"] == "B2C"
 	assert "accounting_customer_party" not in body
 	assert body["payment_status"] == "PAID"
+
+
+def test_a_paid_pos_sale_records_paid_after_signing(api, monkeypatch):
+	"""A sale paid at the till is signed as PAID; the form shows that at once."""
+
+	class Meta:
+		def has_field(self, fieldname):
+			return fieldname == "custom_nrs_payment_status"
+
+	monkeypatch.setattr(frappe, "get_meta", lambda doctype: Meta())
+	api.replies = {
+		"/validate": [FakeResponse(200)],
+		"/sign": [FakeResponse(201)],
+		"/transmit/": [FakeResponse(403)],
+	}
+	doc = invoice(is_pos=1, outstanding_amount=0)
+	assert api.submit_invoice(SI, doc)[0] == 201
+	assert api.saved[0]["payment_status"] == "PAID"
+	assert store.docs[(SI, doc.name)].custom_nrs_payment_status == "PAID"
+
+
+def test_payment_status_is_not_recorded_without_the_field(api):
+	api.replies = {
+		"/validate": [FakeResponse(200)],
+		"/sign": [FakeResponse(201)],
+		"/transmit/": [FakeResponse(200)],
+	}
+	doc = invoice()
+	assert api.submit_invoice(SI, doc)[0] == 201
+	assert not doc.get("custom_nrs_payment_status")
