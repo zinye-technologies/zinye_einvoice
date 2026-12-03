@@ -15,7 +15,7 @@ import re
 
 import frappe
 
-STANDARD_VAT_RATE = 7.5
+from zinye_einvoice.countries.ng.nrs.codes import STANDARD_VAT_RATE
 
 _VAT_WORDS = re.compile(r"(?<![a-z])vat(?![a-z])|value[\s-]*added", re.IGNORECASE)
 
