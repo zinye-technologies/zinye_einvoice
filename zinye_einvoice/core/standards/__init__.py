@@ -63,6 +63,9 @@ class BaseProfile:
 	# ---- which invoices the company sends ------------------------------
 	# Nigeria sends sales invoices only (purchase invoices arrive through NRS).
 	sent_doctypes = ("Sales Invoice", "Purchase Invoice")
+	# Years an e-invoice and its records must be kept (core/retention.py);
+	# None leaves deletion to ERPNext's own rules.
+	record_retention_years = None
 
 	# ---- party address --------------------------------------------------
 	# Address fields a buyer/supplier address must have before an invoice is

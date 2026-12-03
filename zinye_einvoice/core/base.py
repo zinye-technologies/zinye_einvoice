@@ -137,8 +137,11 @@ class BaseAdapter:
             },
             fields=["name"],
         )
-        for f in old_files:
-            frappe.delete_doc("File", f.name, force=1, ignore_permissions=True)
+        from zinye_einvoice.core.retention import replacing_files
+
+        with replacing_files():
+            for f in old_files:
+                frappe.delete_doc("File", f.name, force=1, ignore_permissions=True)
 
         file_doc = frappe.get_doc(
             {

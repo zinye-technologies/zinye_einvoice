@@ -8,6 +8,7 @@ from frappe.utils.synchronization import filelock
 from zinye_einvoice.core.permissions import load_invoice
 from zinye_einvoice.core.provider_settings import get_active_provider_settings
 from zinye_einvoice.core.registry import get_adapter
+from zinye_einvoice.core.retention import replacing_files
 
 
 
@@ -23,7 +24,8 @@ def _remove_same_name_files(doctype, name, file_prefix):
         },
         pluck="name",
     ):
-        frappe.delete_doc("File", f, force=1, ignore_permissions=True)
+        with replacing_files():  # a refetch replaces the file it keeps
+            frappe.delete_doc("File", f, force=1, ignore_permissions=True)
 
 # ---- internal: no permission check (submit, scheduler, webhooks) ----
 def attach_document_xml(doctype, invoice_name):

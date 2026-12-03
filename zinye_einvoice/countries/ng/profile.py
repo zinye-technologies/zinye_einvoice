@@ -114,6 +114,8 @@ class NgProfile(BaseProfile):
 	tax_id_label = "TIN"
 
 	invoice_type_codes = INVOICE_TYPE_CODES
+	# Nigerian tax law: a taxpayer keeps its records for six years.
+	record_retention_years = 6
 
 	tax_codes = tuple(nrs_codes.TAX_CATEGORY_IDS)
 	tax_category_labels = TAX_CATEGORY_LABELS

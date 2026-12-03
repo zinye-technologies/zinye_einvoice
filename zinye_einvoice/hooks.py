@@ -150,6 +150,9 @@ doctype_list_js = {
 # Document events
 # =====================================================================
 doc_events = {
+    # Keep e-invoice records for the country's retention period (core/retention.py)
+    "File": {"on_trash": "zinye_einvoice.core.retention.file_on_trash"},
+    "E-Invoice Success Log": {"on_trash": "zinye_einvoice.core.retention.success_log_on_trash"},
     "Company": {
         # country fields for a Company made after install (setup wizard)
         "on_update": "zinye_einvoice.core.setup.company_on_update",
