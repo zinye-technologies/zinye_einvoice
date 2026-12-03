@@ -161,6 +161,12 @@ doc_events = {
         "before_submit": "zinye_einvoice.core.validation.validate_accredited_service_provider",
         "before_cancel": "zinye_einvoice.core.validation.block_cancel_if_reported",
     },
+    "Payment Entry": {
+        # Nigeria: keep the NRS payment status (PENDING / PARTIAL / PAID) of
+        # cleared invoices in step; does nothing on sites without NRS fields
+        "on_submit": "zinye_einvoice.countries.ng.nrs.payments.payment_entry_changed",
+        "on_cancel": "zinye_einvoice.countries.ng.nrs.payments.payment_entry_changed",
+    },
     "Purchase Invoice": {
         "on_submit": "zinye_einvoice.core.send.queue_invoice",
         "before_submit": "zinye_einvoice.core.validation.validate_accredited_service_provider",

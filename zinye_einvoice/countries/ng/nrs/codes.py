@@ -14,7 +14,8 @@ CONFIRM_PATH = (
 	"/api/v1/invoice/confirm/{irn}"  # GET -> 200 with issue_date, payment_status, transmitted, delivered
 )
 DOWNLOAD_PATH = "/api/v1/invoice/download/{irn}"  # GET the signed invoice
-UPDATE_PATH = "/api/v1/invoice/update/{irn}"  # PATCH payment status
+UPDATE_PATH = "/api/v1/invoice/update/{irn}"  # PATCH {"payment_status", "reference", "amount"}
+TRANSMIT_PATH = "/api/v1/invoice/transmit/{irn}"  # POST: NRS delivers the signed invoice to the buyer
 # Test Auth asks /confirm about an IRN that cannot exist: NRS answers 401/403
 # for wrong keys and 404 (or a 4xx about the IRN) once the keys are accepted.
 # The public docs list no entity or ping endpoint.
@@ -34,6 +35,11 @@ DEFAULT_INVOICE_KIND = "B2B"
 # ---- payment status (PENDING is the default; PARTIAL exists for updates) --
 PAYMENT_PENDING = "PENDING"
 PAYMENT_PAID = "PAID"
+PAYMENT_PARTIAL = "PARTIAL"
+PAYMENT_REJECTED = "REJECTED"
+# PATCH /update takes only these (sandbox, 3 Dec 2026: PENDING is refused with
+# "paymentstatus should be one of paid partial rejected"); every invoice starts PENDING.
+PAYMENT_UPDATE_STATUSES = (PAYMENT_PARTIAL, PAYMENT_PAID, PAYMENT_REJECTED)
 
 # ---- tax categories ---------------------------------------------------------
 # Internal UNCL5305 code (what Item Tax Template > VAT Category holds) -> NRS
