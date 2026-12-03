@@ -150,6 +150,15 @@ def _stale_after():
 	return frappe.utils.add_to_date(frappe.utils.now_datetime(), minutes=STALE_MINUTES)
 
 
+def is_stale(doc):
+	"""Queued / Sending past its stale time: its job was lost. Sending it again
+	is safe; the worker's lock and the document ID check stop a double send."""
+	if (doc.get("custom_einvoice_status") or "") not in (STATUS_QUEUED, STATUS_SENDING):
+		return False
+	due = doc.get("custom_einvoice_next_retry")
+	return bool(due) and frappe.utils.get_datetime(due) < frappe.utils.now_datetime()
+
+
 def requeue(doc):
 	"""Send again on request (button, bulk send): resets the retry count."""
 	if doc.docstatus != 1:
@@ -176,7 +185,7 @@ def requeue(doc):
 		)
 	elif accepted:
 		frappe.throw(_("{0} was already accepted by the provider.").format(doc.name))
-	elif status not in SENDABLE_STATUSES:
+	elif status not in SENDABLE_STATUSES and not is_stale(doc):
 		frappe.throw(_("{0} is already queued or being sent.").format(doc.name))
 	_set_status(doc.doctype, doc.name, STATUS_QUEUED, **fields)
 	enqueue_send(doc.doctype, doc.name)
