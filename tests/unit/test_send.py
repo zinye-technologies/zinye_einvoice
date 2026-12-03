@@ -327,6 +327,10 @@ def test_send_button_requeues_a_failed_invoice(adapter):
 		{"custom_einvoice_status": "Success", "custom_document_id": "DOC-1"},
 		{"custom_einvoice_status": "Sending"},
 		{"custom_einvoice_status": "Queued"},
+		{
+			"custom_einvoice_status": "Queued",
+			"custom_einvoice_next_retry": NOW + datetime.timedelta(minutes=1),
+		},
 		{"docstatus": 0},
 	],
 )
@@ -335,6 +339,16 @@ def test_send_button_refuses(adapter, fields):
 	with pytest.raises(frappe.ValidationError):
 		send.send_from_button(SI, doc.name)
 	assert frappe.calls.enqueued == []
+
+
+@pytest.mark.parametrize("status", ["Queued", "Sending"])
+def test_send_button_requeues_a_stuck_invoice(adapter, status):
+	"""Its job was lost (stale time passed): the dashboard's Retry sends it again."""
+	doc = invoice(
+		custom_einvoice_status=status, custom_einvoice_next_retry=NOW - datetime.timedelta(minutes=1)
+	)
+	assert send.send_from_button(SI, doc.name) == {"queued": True, "status": "Queued"}
+	assert enqueued_names() == [doc.name]
 
 
 def test_bulk_send(adapter):
