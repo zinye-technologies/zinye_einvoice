@@ -161,7 +161,10 @@ class NgProfile(BaseProfile):
 			return nrs_codes.DEFAULT_INVOICE_KIND
 		row = (
 			frappe.db.get_value(
-				"Customer", doc.customer, ["custom_is_b2c_customer", "tax_id", "custom_rc_number"], as_dict=True
+				"Customer",
+				doc.customer,
+				["custom_is_b2c_customer", "tax_id", "custom_rc_number"],
+				as_dict=True,
 			)
 			or {}
 		)
