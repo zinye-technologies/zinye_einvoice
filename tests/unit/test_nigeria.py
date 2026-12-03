@@ -110,7 +110,7 @@ def invoice(items=None, name="ACC-SINV-2026-00001", **fields):
 		currency="NGN",
 		is_return=0,
 		items=items if items is not None else [line("LAPTOP", 2, 500000.0), line("BAG", 1, 15000.0)],
-		taxes=[_dict(charge_type="On Net Total", rate=7.5)],
+		taxes=[_dict(charge_type="On Net Total", account_head="VAT - ZN", rate=7.5)],
 		rounding_adjustment=0,
 		disable_rounded_total=1,
 		grand_total=1091125.0,
@@ -621,3 +621,71 @@ def test_a_plain_public_key_is_left_alone():
 	settings = FakeSettings(custom_nrs_public_key="TFMwdExT", custom_nrs_certificate="OLD")
 	NrsMbsAdapter.prepare_settings(settings)
 	assert (settings.custom_nrs_public_key, settings.custom_nrs_certificate) == ("TFMwdExT", "OLD")
+
+
+# ---------------------------------------------------------------- VAT only, at 7.5 %
+def test_withholding_and_stamp_duty_rows_are_not_vat(ng):
+	items = [line("LAPTOP", 2, 500000.0), line("BAG", 1, 15000.0)]
+	for item in items:
+		item.item_tax_rate = json.dumps({"VAT - ZN": 7.5, "WHT Payable - ZN": 5})
+	doc = invoice(
+		items=items,
+		taxes=[
+			_dict(charge_type="On Net Total", account_head="VAT - ZN", rate=7.5),
+			_dict(charge_type="On Net Total", account_head="WHT Payable - ZN", rate=5),
+			_dict(charge_type="Actual", account_head="Stamp Duty - ZN", rate=0, tax_amount=50),
+		],
+	)
+	body = build_invoice(doc, ng, "ACCSINV202600001-ABCD1234-20261201", "biz-1")
+	assert body["tax_total"][0]["tax_amount"] == 76125.0
+	assert body["tax_total"][0]["tax_subtotal"][0]["tax_category"]["percent"] == 7.5
+
+
+def test_vat_rate_comes_from_vat_rows_when_lines_have_no_item_rates(ng):
+	items = [line("LAPTOP", 2, 500000.0, template=None)]
+	items[0].item_tax_rate = None
+	doc = invoice(
+		items=items,
+		taxes=[
+			_dict(charge_type="On Net Total", account_head="Withholding Tax - ZN", rate=10),
+			_dict(charge_type="On Net Total", account_head="VAT - ZN", rate=7.5),
+		],
+	)
+	body = build_invoice(doc, ng, "ACCSINV202600001-ABCD1234-20261201", "biz-1")
+	assert body["tax_total"][0]["tax_amount"] == 75000.0
+
+
+@pytest.mark.parametrize(
+	"text, is_vat",
+	[
+		("VAT - ZT", True),
+		("Output VAT 7.5% - ZN", True),
+		("Value Added Tax - ZN", True),
+		("WHT Payable - ZN", False),
+		("Stamp Duty - ZN", False),
+		("Private Equity - ZN", False),  # "vat" inside a word is not VAT
+	],
+)
+def test_vat_account_names(text, is_vat):
+	from zinye_einvoice.countries.ng.nrs.vat import is_vat_text
+
+	assert is_vat_text(text) is is_vat
+
+
+def test_an_invoice_at_5_percent_vat_is_refused(ng):
+	doc = invoice(items=[line("LAPTOP", 2, 500000.0, vat=5)])
+	with pytest.raises(ValidationError, match=r"7\.5%"):
+		ng.validate_document(doc)
+
+
+def test_a_standard_line_with_no_vat_row_is_refused(ng):
+	items = [line("LAPTOP", 2, 500000.0, template=None)]
+	items[0].item_tax_rate = None
+	doc = invoice(items=items, taxes=[])
+	with pytest.raises(ValidationError, match="LAPTOP \\(0%\\)"):
+		ng.validate_document(doc)
+
+
+def test_exempt_lines_need_no_vat(ng):
+	doc = invoice(items=[line("BOOK", 3, 2000.0, "Exempt", 0)], taxes=[])
+	ng.validate_document(doc)  # no error

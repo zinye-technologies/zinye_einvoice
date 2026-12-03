@@ -257,6 +257,20 @@ class NgProfile(BaseProfile):
 				)
 			)
 
+		from zinye_einvoice.countries.ng.nrs.vat import STANDARD_VAT_RATE, rate_problems
+
+		wrong = rate_problems(doc, self)
+		if wrong:
+			problems.append(
+				_(
+					"Standard-rated VAT in Nigeria is {0}%. Fix the Sales Taxes template (or Item Tax "
+					"Template) so its VAT row is {0}%, then try again. Lines at another rate: {1}."
+				).format(
+					STANDARD_VAT_RATE,
+					", ".join(f"{label} ({rate:g}%)" for label, rate in wrong),
+				)
+			)
+
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Not ready for NRS"))
 
