@@ -274,6 +274,11 @@ class NgProfile(BaseProfile):
 		if problems:
 			frappe.throw("<br>".join(problems), title=_("Not ready for NRS"))
 
+	def install(self):
+		from zinye_einvoice.countries.ng import print_format
+
+		print_format.install()
+
 	def requires_party_address(self, doc):
 		"""A B2C receipt names no buyer address."""
 		return self.invoice_kind(doc) != "B2C"

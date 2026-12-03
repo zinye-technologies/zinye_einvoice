@@ -166,6 +166,12 @@ class BaseProfile:
 		"""Country rules checked before an invoice is sent. Default: none."""
 		return None
 
+	def install(self):
+		"""Records the country needs besides its custom fields (print formats,
+		...). Run by core/setup.py after the fields, on migrate and when a
+		Company in this country is created. Must be safe to run again."""
+		return None
+
 	def requires_party_address(self, doc):
 		"""Must the buyer (sales) / supplier (purchase) have a full address
 		before the invoice is sent? Countries with B2C receipts override."""

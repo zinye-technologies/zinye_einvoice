@@ -689,3 +689,24 @@ def test_a_standard_line_with_no_vat_row_is_refused(ng):
 def test_exempt_lines_need_no_vat(ng):
 	doc = invoice(items=[line("BOOK", 3, 2000.0, "Exempt", 0)], taxes=[])
 	ng.validate_document(doc)  # no error
+
+
+# ---------------------------------------------------------------- print format
+def test_print_format_is_jinja_with_irn_and_qr():
+	import jinja2
+
+	from zinye_einvoice.countries.ng import print_format
+
+	jinja2.Environment().parse(print_format.HTML)  # valid Jinja
+	assert "custom_nrs_irn" in print_format.HTML
+	assert "nrs_qr_image(doc)" in print_format.HTML
+	assert "Not yet signed by NRS" in print_format.HTML
+
+
+def test_print_format_is_installed_with_the_country(monkeypatch):
+	from zinye_einvoice.countries.ng import print_format
+
+	calls = []
+	monkeypatch.setattr(print_format, "install", lambda: calls.append(1))
+	NgProfile().install()
+	assert calls == [1]
