@@ -157,15 +157,25 @@ doc_events = {
     "Sales Invoice": {
         # skips ERPNext's returned-items check only for flagged credit notes
         "before_validate": "zinye_einvoice.core.return_validation.before_validate",
-        "on_submit": "zinye_einvoice.core.send.queue_invoice",
+        "on_submit": [
+            "zinye_einvoice.core.send.queue_invoice",
+            # Nigeria: a credit note changes what is owed on the original invoice
+            "zinye_einvoice.countries.ng.nrs.payments.credit_note_changed",
+        ],
         "before_submit": "zinye_einvoice.core.validation.validate_accredited_service_provider",
         "before_cancel": "zinye_einvoice.core.validation.block_cancel_if_reported",
+        # Nigeria: a credit note changes what is owed on the original invoice
+        "on_cancel": "zinye_einvoice.countries.ng.nrs.payments.credit_note_changed",
     },
     "Payment Entry": {
         # Nigeria: keep the NRS payment status (PENDING / PARTIAL / PAID) of
         # cleared invoices in step; does nothing on sites without NRS fields
         "on_submit": "zinye_einvoice.countries.ng.nrs.payments.payment_entry_changed",
         "on_cancel": "zinye_einvoice.countries.ng.nrs.payments.payment_entry_changed",
+    },
+    "Journal Entry": {
+        "on_submit": "zinye_einvoice.countries.ng.nrs.payments.journal_entry_changed",
+        "on_cancel": "zinye_einvoice.countries.ng.nrs.payments.journal_entry_changed",
     },
     "Purchase Invoice": {
         "on_submit": "zinye_einvoice.core.send.queue_invoice",
@@ -209,5 +219,7 @@ scheduler_events = {
 einvoice_scheduled_jobs = {
     "hourly": {
         "KGRN Chartered Accountants": "zinye_einvoice.countries.ae.providers.kgrn.adapter.pull_incoming_scheduled",
+        # payments that reached an invoice without a Payment Entry (reconciliation etc.)
+        "NRS MBS": "zinye_einvoice.countries.ng.nrs.payments.sweep_payment_statuses",
     },
 }
