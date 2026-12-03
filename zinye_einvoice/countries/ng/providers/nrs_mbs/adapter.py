@@ -65,7 +65,10 @@ class NrsMbsAdapter(NrsApiAdapter):
 	)
 	SETUP_NOTES = (
 		"NRS only accepts API calls from whitelisted server IP addresses. In the MBS portal, open "
-		"My Account > API Integration and add this server's IP before you test the connection."
+		"My Account > API Integration and add this server's IP before you test the connection. "
+		"Point-of-sale sales to buyers without a TIN are sent as B2C: with POS set to create Sales "
+		"Invoices each sale gets its own IRN; with POS Invoices, the invoice made at POS closing is "
+		"sent as one B2C invoice."
 	)
 
 	def get_auth_headers(self, extra=None):

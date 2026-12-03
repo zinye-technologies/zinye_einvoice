@@ -148,13 +148,31 @@ class NgProfile(BaseProfile):
 	# ---- invoice rules --------------------------------------------------
 	def invoice_kind(self, doc):
 		"""B2B, B2G or B2C: the invoice's NRS Invoice Kind, else B2C for a
-		customer ticked Is B2C Customer, else B2B."""
+		customer ticked Is B2C Customer, else B2C for a point-of-sale sale
+		(POS Sales Invoice, or the invoice that consolidates POS Invoices) to
+		a buyer with no TIN or CAC number, else B2B. NRS signs a B2C invoice
+		with no buyer party (sandbox, 3 Dec 2026)."""
 		import frappe
 
 		kind = (doc.get("custom_nrs_invoice_kind") or "").strip().upper()
 		if kind in nrs_codes.INVOICE_KINDS:
 			return kind
-		if doc.get("customer") and frappe.db.get_value("Customer", doc.customer, "custom_is_b2c_customer"):
+		if not doc.get("customer"):
+			return nrs_codes.DEFAULT_INVOICE_KIND
+		row = (
+			frappe.db.get_value(
+				"Customer",
+				doc.customer,
+				["custom_is_b2c_customer", "tax_id", "custom_rc_number"],
+				as_dict=True,
+			)
+			or {}
+		)
+		if row.get("custom_is_b2c_customer"):
+			return "B2C"
+		if (doc.get("is_pos") or doc.get("is_consolidated")) and not self.buyer_tin(
+			row.get("tax_id"), row.get("custom_rc_number")
+		):
 			return "B2C"
 		return nrs_codes.DEFAULT_INVOICE_KIND
 

@@ -778,3 +778,30 @@ def test_transmit_refused_for_the_key_is_not_an_error(api, monkeypatch):
 	api.replies = {"/transmit/": [FakeResponse(403, {"error": {"public_message": "access denied"}})]}
 	ok, message = api.transmit(invoice(), "IRN-1")
 	assert not ok and "403" in message and logged == []
+
+
+# ---------------------------------------------------------------- point of sale
+@pytest.mark.parametrize(
+	"customer, fields, kind",
+	[
+		("No TIN Ltd", {"is_pos": 1}, "B2B"),  # has a CAC number: still B2B
+		("Buyer Ltd", {"is_pos": 1}, "B2B"),  # has a TIN
+		("Cash Buyer", {"is_pos": 1}, "B2C"),
+		("Cash Buyer", {"is_consolidated": 1}, "B2C"),  # made at POS closing
+		("Cash Buyer", {}, "B2B"),  # an ordinary invoice is not guessed to be B2C
+		("Cash Buyer", {"is_pos": 1, "custom_nrs_invoice_kind": "B2G"}, "B2G"),
+	],
+)
+def test_pos_sales_without_a_buyer_tin_are_b2c(ng, customer, fields, kind):
+	store.add("Customer", "Cash Buyer", customer_name="Cash Buyer")
+	assert ng.invoice_kind(invoice(customer=customer, **fields)) == kind
+
+
+def test_a_pos_sale_is_sent_paid_and_without_a_buyer(ng):
+	store.add("Customer", "Cash Buyer", customer_name="Cash Buyer")
+	doc = invoice(customer="Cash Buyer", customer_address=None, is_pos=1, outstanding_amount=0)
+	ng.validate_document(doc)  # no buyer TIN or email needed
+	body = build_invoice(doc, ng, "ACCSINV202600001-ABCD1234-20261201", "biz-1")
+	assert body["invoice_kind"] == "B2C"
+	assert "accounting_customer_party" not in body
+	assert body["payment_status"] == "PAID"
